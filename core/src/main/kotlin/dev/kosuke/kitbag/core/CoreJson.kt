@@ -19,8 +19,32 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
+import java.time.Instant
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
 import java.util.Locale
 import java.util.UUID
+
+/**
+ * Serializer for [Instant] encoding as ISO-8601 UTC strings (e.g. "2026-10-18T00:00:00Z").
+ */
+object IsoInstantSerializer : KSerializer<Instant> {
+    override val descriptor: SerialDescriptor =
+        PrimitiveSerialDescriptor("Instant", PrimitiveKind.STRING)
+
+    override fun serialize(encoder: Encoder, value: Instant) {
+        encoder.encodeString(DateTimeFormatter.ISO_INSTANT.format(value))
+    }
+
+    override fun deserialize(decoder: Decoder): Instant {
+        val raw = decoder.decodeString()
+        return try {
+            Instant.parse(raw)
+        } catch (e: DateTimeParseException) {
+            throw SerializationException("Invalid ISO-8601 instant: $raw", e)
+        }
+    }
+}
 
 /**
  * Serializer for [UUID] encoding as uppercase canonical strings and decoding case-insensitively.
@@ -64,6 +88,15 @@ object CoreJson {
     fun encodeDeterministicPrettyBytes(element: JsonElement): ByteArray {
         val sorted = sortElement(element)
         return prettyJson.encodeToString(JsonElement.serializer(), sorted).toByteArray(Charsets.UTF_8)
+    }
+
+    /**
+     * Recursively sorts all [JsonObject] entries alphabetically by key and encodes as compact
+     * UTF-8 JSON bytes (for wire-compatible archive manifests).
+     */
+    fun encodeDeterministicCompactBytes(element: JsonElement): ByteArray {
+        val sorted = sortElement(element)
+        return json.encodeToString(JsonElement.serializer(), sorted).toByteArray(Charsets.UTF_8)
     }
 
     private fun sortElement(element: JsonElement): JsonElement = when (element) {
