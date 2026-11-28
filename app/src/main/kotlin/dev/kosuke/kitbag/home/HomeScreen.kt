@@ -1,5 +1,6 @@
 package dev.kosuke.kitbag.home
 
+import androidx.activity.compose.BackHandler
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import androidx.core.net.toUri
@@ -36,7 +37,9 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.DataUsage
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -49,7 +52,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,10 +66,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.kosuke.kitbag.R
+import dev.kosuke.kitbag.calendar.CalendarScreen
+import dev.kosuke.kitbag.calendar.DeadlineStore
+import dev.kosuke.kitbag.calendar.NotificationPreferencesStore
+import dev.kosuke.kitbag.calendar.ReminderScheduler
+import dev.kosuke.kitbag.calendar.SubscriptionStore
 import dev.kosuke.kitbag.core.AuthorApp
 import dev.kosuke.kitbag.core.GPA
 import dev.kosuke.kitbag.gpa.GpaScreen
 import dev.kosuke.kitbag.gpa.GradeScaleStore
+import dev.kosuke.kitbag.settings.DataUseScreen
+import dev.kosuke.kitbag.settings.RemindersSettingsScreen
+import dev.kosuke.kitbag.support.DataUseStore
 import dev.kosuke.kitbag.theme.AppearanceMode
 import dev.kosuke.kitbag.theme.KitbagThemeSpec
 import dev.kosuke.kitbag.theme.LocalKitbagColors
@@ -385,7 +398,8 @@ private fun toolSubtitle(
 ): String? = when (tool) {
     ModuleId.TIMETABLE -> activeTermTitle
     ModuleId.GPA -> cumulativeGpaText
-    ModuleId.CALENDAR, ModuleId.NOTES, ModuleId.WEATHER -> stringResource(R.string.coming_in_k14_title)
+    ModuleId.CALENDAR -> null
+    ModuleId.NOTES, ModuleId.WEATHER -> stringResource(R.string.coming_in_k14_title)
     ModuleId.SETTINGS -> null
 }
 
@@ -484,6 +498,12 @@ fun AuthorAppsRow(
     }
 }
 
+private enum class SettingsSubRoute {
+    MAIN,
+    DATA_USE,
+    REMINDERS,
+}
+
 /**
  * Container shell for all module screens featuring a top-right floating Home button (>= 48dp target).
  */
@@ -498,8 +518,27 @@ fun ModuleScreen(
     onConsumeInitialCourse: () -> Unit,
     onGoHome: () -> Unit,
     modifier: Modifier = Modifier,
+    deadlineStore: DeadlineStore? = null,
+    subscriptionStore: SubscriptionStore? = null,
+    notificationPreferencesStore: NotificationPreferencesStore? = null,
+    reminderScheduler: ReminderScheduler? = null,
+    dataUseStore: DataUseStore? = null,
+    onSyncReminders: SettingsRouteCallback = {},
 ) {
     val colors = LocalKitbagColors.current
+    var settingsSubRoute by remember(route) { mutableStateOf(SettingsSubRoute.MAIN) }
+    var calendarShowingReminders by remember(route) { mutableStateOf(false) }
+
+    BackHandler(
+        enabled = (route == ModuleRoute.Settings && settingsSubRoute != SettingsSubRoute.MAIN) ||
+            (route == ModuleRoute.Calendar && calendarShowingReminders),
+    ) {
+        if (route == ModuleRoute.Settings) {
+            settingsSubRoute = SettingsSubRoute.MAIN
+        } else if (route == ModuleRoute.Calendar) {
+            calendarShowingReminders = false
+        }
+    }
 
     ThemedBackground(modifier = modifier) {
         Box(
@@ -526,15 +565,78 @@ fun ModuleScreen(
                     )
                 }
 
-                ModuleRoute.Calendar -> ComingInK14View(ModuleId.CALENDAR)
+                ModuleRoute.Calendar -> {
+                    if (calendarShowingReminders &&
+                        notificationPreferencesStore != null &&
+                        reminderScheduler != null
+                    ) {
+                        RemindersSettingsScreen(
+                            preferencesStore = notificationPreferencesStore,
+                            scheduler = reminderScheduler,
+                            timetableStore = timetableStore,
+                            onSyncReminders = onSyncReminders,
+                            onBack = { calendarShowingReminders = false },
+                        )
+                    } else if (deadlineStore != null &&
+                        subscriptionStore != null &&
+                        notificationPreferencesStore != null
+                    ) {
+                        CalendarScreen(
+                            deadlineStore = deadlineStore,
+                            subscriptionStore = subscriptionStore,
+                            timetableStore = timetableStore,
+                            notificationPreferencesStore = notificationPreferencesStore,
+                            now = now,
+                            onOpenReminders = {
+                                if (reminderScheduler != null) {
+                                    calendarShowingReminders = true
+                                }
+                            },
+                            zone = ZoneId.systemDefault(),
+                        )
+                    } else {
+                        ComingInK14View(ModuleId.CALENDAR)
+                    }
+                }
+
                 ModuleRoute.Notes -> ComingInK14View(ModuleId.NOTES)
                 ModuleRoute.Weather -> ComingInK14View(ModuleId.WEATHER)
 
                 ModuleRoute.Settings -> {
-                    SettingsScreen(
-                        themeStore = themeStore,
-                        layoutStore = layoutStore,
-                    )
+                    if (settingsSubRoute == SettingsSubRoute.DATA_USE && dataUseStore != null) {
+                        DataUseScreen(
+                            dataUseStore = dataUseStore,
+                            onBack = { settingsSubRoute = SettingsSubRoute.MAIN },
+                            now = now,
+                            zone = ZoneId.systemDefault(),
+                        )
+                    } else if (settingsSubRoute == SettingsSubRoute.REMINDERS &&
+                        notificationPreferencesStore != null &&
+                        reminderScheduler != null
+                    ) {
+                        RemindersSettingsScreen(
+                            preferencesStore = notificationPreferencesStore,
+                            scheduler = reminderScheduler,
+                            timetableStore = timetableStore,
+                            onSyncReminders = onSyncReminders,
+                            onBack = { settingsSubRoute = SettingsSubRoute.MAIN },
+                        )
+                    } else {
+                        SettingsScreen(
+                            themeStore = themeStore,
+                            layoutStore = layoutStore,
+                            onOpenDataUse = if (dataUseStore != null) {
+                                { settingsSubRoute = SettingsSubRoute.DATA_USE }
+                            } else {
+                                null
+                            },
+                            onOpenReminders = if (notificationPreferencesStore != null && reminderScheduler != null) {
+                                { settingsSubRoute = SettingsSubRoute.REMINDERS }
+                            } else {
+                                null
+                            },
+                        )
+                    }
                 }
             }
 
@@ -649,6 +751,8 @@ private fun ComingInK14View(module: ModuleId) {
     }
 }
 
+typealias SettingsRouteCallback = () -> Unit
+
 /**
  * Live Settings screen for Theme, Appearance, Style, and Today/Tools layout customization.
  * Android omits iOS 7-day sideload signing expiry UI.
@@ -658,6 +762,8 @@ fun SettingsScreen(
     themeStore: ThemeStore,
     layoutStore: LayoutStore,
     modifier: Modifier = Modifier,
+    onOpenDataUse: SettingsRouteCallback? = null,
+    onOpenReminders: SettingsRouteCallback? = null,
 ) {
     val colors = LocalKitbagColors.current
     val themeId by themeStore.themeId.collectAsState()
@@ -808,6 +914,30 @@ fun SettingsScreen(
                 }
             }
 
+            if (onOpenDataUse != null || onOpenReminders != null) {
+                ThemedCard {
+                    Column {
+                        if (onOpenDataUse != null) {
+                            SettingsNavRow(
+                                icon = Icons.Rounded.DataUsage,
+                                label = stringResource(R.string.settings_data_usage),
+                                onClick = onOpenDataUse,
+                            )
+                            if (onOpenReminders != null) {
+                                HorizontalDivider(thickness = 1.dp, color = colors.rule)
+                            }
+                        }
+                        if (onOpenReminders != null) {
+                            SettingsNavRow(
+                                icon = Icons.Rounded.Notifications,
+                                label = stringResource(R.string.settings_reminders),
+                                onClick = onOpenReminders,
+                            )
+                        }
+                    }
+                }
+            }
+
             // Today Sections Order & Visibility
             SectionHeading(
                 title = stringResource(R.string.today_heading_today),
@@ -929,6 +1059,43 @@ private fun ReorderableVisibilityRow(
             checked = visible,
             onCheckedChange = onToggle,
             enabled = canToggle,
+        )
+    }
+}
+
+@Composable
+private fun SettingsNavRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    onClick: () -> Unit,
+) {
+    val colors = LocalKitbagColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = colors.accent,
+            modifier = Modifier.size(20.dp),
+        )
+        Spacer(modifier = Modifier.width(12.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            color = colors.ink,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            contentDescription = null,
+            tint = colors.inkMuted,
+            modifier = Modifier.size(18.dp),
         )
     }
 }

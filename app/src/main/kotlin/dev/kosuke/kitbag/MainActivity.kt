@@ -3,6 +3,7 @@ package dev.kosuke.kitbag
 import android.app.Activity
 import android.app.Application
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -10,6 +11,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
@@ -19,22 +21,39 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.kosuke.kitbag.calendar.DeadlineStore
+import dev.kosuke.kitbag.calendar.NotificationPreferencesStore
+import dev.kosuke.kitbag.calendar.ReminderReceiver
+import dev.kosuke.kitbag.calendar.ReminderScheduler
+import dev.kosuke.kitbag.calendar.SubscriptionStore
 import dev.kosuke.kitbag.gpa.GradeScaleStore
 import dev.kosuke.kitbag.home.HomeScreen
 import dev.kosuke.kitbag.home.LayoutStore
 import dev.kosuke.kitbag.home.ModuleRoute
 import dev.kosuke.kitbag.home.ModuleScreen
+import dev.kosuke.kitbag.home.SubscribedTodayItem
 import dev.kosuke.kitbag.home.TodayModel
+import dev.kosuke.kitbag.support.AndroidKeystoreSecretStore
+import dev.kosuke.kitbag.support.AndroidNetworkMonitor
+import dev.kosuke.kitbag.support.DataUseStore
+import dev.kosuke.kitbag.support.SecretStore
 import dev.kosuke.kitbag.support.SharedPreferencesKeyValueStore
 import dev.kosuke.kitbag.theme.KitbagTheme
 import dev.kosuke.kitbag.theme.LocalKitbagColors
 import dev.kosuke.kitbag.theme.ThemeStore
 import dev.kosuke.kitbag.timetable.TimetableStore
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 
@@ -57,11 +76,71 @@ class KitbagViewModel(application: Application) : AndroidViewModel(application) 
         adoptInUse()
     }
 
+    val networkMonitor: AndroidNetworkMonitor = AndroidNetworkMonitor(application)
+    val secretStore: SecretStore = AndroidKeystoreSecretStore(application)
+    val dataUseStore: DataUseStore = DataUseStore(
+        storage = keyValueStore,
+        networkMonitor = networkMonitor,
+    )
+    val notificationPreferencesStore: NotificationPreferencesStore =
+        NotificationPreferencesStore(storage = keyValueStore)
+    val deadlineStore: DeadlineStore = DeadlineStore.forContext(application)
+    val subscriptionStore: SubscriptionStore = SubscriptionStore.forContext(
+        context = application,
+        secretStore = secretStore,
+        dataUse = dataUseStore,
+    )
+    val reminderScheduler: ReminderScheduler = ReminderScheduler.forContext(application)
+
     private val _currentRoute = MutableStateFlow<ModuleRoute?>(null)
     val currentRoute: StateFlow<ModuleRoute?> = _currentRoute.asStateFlow()
 
     private val _now = MutableStateFlow(Instant.now())
     val now: StateFlow<Instant> = _now.asStateFlow()
+
+    init {
+        viewModelScope.launch(Dispatchers.IO) {
+            combine(
+                timetableStore.library,
+                deadlineStore.book,
+                notificationPreferencesStore.preferences,
+            ) { library, book, prefs ->
+                Triple(library, book, prefs)
+            }.collect { (library, book, prefs) ->
+                reminderScheduler.sync(
+                    deadlines = book,
+                    library = library,
+                    preferences = prefs,
+                    courseCode = { id -> id?.let { timetableStore.course(it)?.code } },
+                )
+            }
+        }
+    }
+
+    fun syncReminders() {
+        viewModelScope.launch(Dispatchers.IO) {
+            reminderScheduler.sync(
+                deadlines = deadlineStore.book.value,
+                library = timetableStore.library.value,
+                preferences = notificationPreferencesStore.preferences.value,
+                courseCode = { id -> id?.let { timetableStore.course(it)?.code } },
+            )
+        }
+    }
+
+    fun refreshStaleSubscriptions() {
+        viewModelScope.launch(Dispatchers.IO) {
+            subscriptionStore.refreshStale()
+        }
+    }
+
+    fun reloadFromBackground() {
+        viewModelScope.launch(Dispatchers.IO) {
+            reminderScheduler.reload()
+            deadlineStore.reload()
+            notificationPreferencesStore.reload()
+        }
+    }
 
     fun openModule(route: ModuleRoute) {
         _currentRoute.value = route
@@ -82,6 +161,11 @@ class KitbagViewModel(application: Application) : AndroidViewModel(application) 
         _now.value = Instant.now()
     }
 
+    override fun onCleared() {
+        super.onCleared()
+        networkMonitor.unregister()
+    }
+
     companion object {
         private const val PREFS_NAME = "kitbag_preferences"
     }
@@ -93,15 +177,34 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge()
         setContent {
             val vm: KitbagViewModel = viewModel()
+            val lifecycleOwner = LocalLifecycleOwner.current
             val currentRoute by vm.currentRoute.collectAsState()
             val now by vm.now.collectAsState()
             val library by vm.timetableStore.library.collectAsState()
+            val deadlineBook by vm.deadlineStore.book.collectAsState()
+            val subscriptions by vm.subscriptionStore.subscriptions.collectAsState()
+            val eventsVersion by vm.subscriptionStore.eventsVersion.collectAsState()
 
             LaunchedEffect(Unit) {
+                if (intent?.getBooleanExtra(ReminderReceiver.EXTRA_OPEN_CALENDAR, false) == true) {
+                    vm.openModule(ModuleRoute.Calendar)
+                }
+                vm.refreshStaleSubscriptions()
                 while (true) {
                     vm.refreshClock()
                     delay(30_000L)
                 }
+            }
+
+            DisposableEffect(lifecycleOwner) {
+                val observer = LifecycleEventObserver { _, event ->
+                    if (event == Lifecycle.Event.ON_RESUME) {
+                        vm.refreshClock()
+                        vm.reloadFromBackground()
+                    }
+                }
+                lifecycleOwner.lifecycle.addObserver(observer)
+                onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
             }
 
             BackHandler(enabled = currentRoute != null) {
@@ -121,8 +224,18 @@ class MainActivity : AppCompatActivity() {
                 }
 
                 val zone = ZoneId.systemDefault()
-                val todayModel = remember(library, now, zone) {
-                    TodayModel.from(library = library, now = now, zone = zone)
+                val subscribedToday = remember(subscriptions, eventsVersion, now, zone) {
+                    vm.subscriptionStore.upcomingForToday(now = now, zone = zone)
+                        .map { SubscribedTodayItem.from(it, zone) }
+                }
+                val todayModel = remember(library, deadlineBook, subscribedToday, now, zone) {
+                    TodayModel.from(
+                        library = library,
+                        now = now,
+                        zone = zone,
+                        deadlines = deadlineBook.deadlines,
+                        subscribedEvents = subscribedToday,
+                    )
                 }
 
                 Crossfade(
@@ -148,10 +261,21 @@ class MainActivity : AppCompatActivity() {
                             gradeScaleStore = vm.gradeScaleStore,
                             onConsumeInitialCourse = vm::consumeInitialCourse,
                             onGoHome = vm::goHome,
+                            deadlineStore = vm.deadlineStore,
+                            subscriptionStore = vm.subscriptionStore,
+                            notificationPreferencesStore = vm.notificationPreferencesStore,
+                            reminderScheduler = vm.reminderScheduler,
+                            dataUseStore = vm.dataUseStore,
+                            onSyncReminders = vm::syncReminders,
                         )
                     }
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
     }
 }

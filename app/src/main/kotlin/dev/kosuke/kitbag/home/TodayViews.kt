@@ -1,5 +1,6 @@
 package dev.kosuke.kitbag.home
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -25,12 +26,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.kosuke.kitbag.R
+import dev.kosuke.kitbag.calendar.indicatorColor
 import dev.kosuke.kitbag.core.Timetable
 import dev.kosuke.kitbag.theme.DateHeaderStyle
 import dev.kosuke.kitbag.theme.LocalKitbagColors
@@ -620,22 +623,77 @@ private fun DueSoonContent(
                 color = colors.danger,
             )
         }
-        for (deadline in model.dueSoon.take(3)) {
+        val visibleDeadlines = model.dueSoon.take(3)
+        for (deadline in visibleDeadlines) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text(
-                    text = deadline.title,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.ink,
+                Row(
                     modifier = Modifier.weight(1f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(deadline.kind.indicatorColor(colors)),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = deadline.title,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 Spacer(modifier = Modifier.width(8.dp))
+                val dueMeta = listOfNotNull(
+                    deadline.date.text,
+                    deadline.time?.text,
+                ).joinToString(" ")
                 Text(
-                    text = deadline.date.text,
+                    text = dueMeta,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.inkSecondary,
+                )
+            }
+        }
+        val remainingSlots = (5 - visibleDeadlines.size).coerceAtLeast(1)
+        for (item in model.subscribedDueSoon.take(remainingSlots)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Canvas(modifier = Modifier.size(7.dp)) {
+                        drawCircle(
+                            color = colors.accent,
+                            style = Stroke(width = 1.5.dp.toPx()),
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = item.title,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                val whenText = listOfNotNull(
+                    item.day.text,
+                    item.startTime?.text,
+                ).joinToString(" ")
+                Text(
+                    text = whenText,
                     style = MaterialTheme.typography.labelMedium,
                     color = colors.inkSecondary,
                 )
