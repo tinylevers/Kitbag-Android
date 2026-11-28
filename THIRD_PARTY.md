@@ -27,7 +27,8 @@ All shipped AndroidX/Kotlin libraries and data attributions are recorded here wi
 | AndroidX AppCompat | `androidx.appcompat:appcompat` | `1.8.0` | Apache-2.0 |
 | AndroidX Activity Compose | `androidx.activity:activity-compose` | `1.13.0` | Apache-2.0 |
 | AndroidX Lifecycle Runtime / Compose / ViewModel | `androidx.lifecycle:lifecycle-runtime-ktx`, `lifecycle-runtime-compose`, `lifecycle-viewmodel-compose` | `2.10.0` | Apache-2.0 |
-| Jetpack Compose BOM | `androidx.compose:compose-bom` (`ui`, `ui-tooling-preview`, `material3`) | `2026.03.01` | Apache-2.0 |
+| Jetpack Compose BOM | `androidx.compose:compose-bom` (`ui`, `ui-tooling-preview`, `material3`, `material-icons-extended`) | `2026.03.01` | Apache-2.0 |
+| PDFBox-Android (grade-list PDF text extraction) | `com.tom-roush:pdfbox-android` | `2.0.27.0` | Apache-2.0 |
 
 ## Used to build and test, not shipped
 
