@@ -6,6 +6,7 @@ import dev.kosuke.kitbag.core.DeadlineBook
 import dev.kosuke.kitbag.core.Forecast
 import dev.kosuke.kitbag.core.LocalDate
 import dev.kosuke.kitbag.core.Note
+import dev.kosuke.kitbag.core.NoteBook
 import dev.kosuke.kitbag.core.TimeOfDay
 import dev.kosuke.kitbag.core.Timetable
 import dev.kosuke.kitbag.core.TimetableLibrary
@@ -123,7 +124,7 @@ data class TodayModel(
                 nextClass = nextClass,
                 dueSoon = book.upcoming(after = now, zone = zone),
                 overdueCount = book.overdue(at = now, zone = zone).size,
-                pinnedNotes = notes.filter { it.isPinned },
+                pinnedNotes = NoteBook(notes.filterNot { it.isEmpty }).pinned,
                 forecast = forecast,
                 subscribedDueSoon = filteredSubscribed,
             )

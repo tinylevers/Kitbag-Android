@@ -38,6 +38,7 @@ import dev.kosuke.kitbag.home.ModuleRoute
 import dev.kosuke.kitbag.home.ModuleScreen
 import dev.kosuke.kitbag.home.SubscribedTodayItem
 import dev.kosuke.kitbag.home.TodayModel
+import dev.kosuke.kitbag.notes.NoteStore
 import dev.kosuke.kitbag.support.AndroidKeystoreSecretStore
 import dev.kosuke.kitbag.support.AndroidNetworkMonitor
 import dev.kosuke.kitbag.support.DataUseStore
@@ -47,6 +48,7 @@ import dev.kosuke.kitbag.theme.KitbagTheme
 import dev.kosuke.kitbag.theme.LocalKitbagColors
 import dev.kosuke.kitbag.theme.ThemeStore
 import dev.kosuke.kitbag.timetable.TimetableStore
+import dev.kosuke.kitbag.weather.WeatherStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -56,6 +58,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
+import java.util.UUID
 
 /**
  * Retained application ViewModel owning Kitbag's persistent stores and active module navigation.
@@ -91,9 +94,18 @@ class KitbagViewModel(application: Application) : AndroidViewModel(application) 
         dataUse = dataUseStore,
     )
     val reminderScheduler: ReminderScheduler = ReminderScheduler.forContext(application)
+    val noteStore: NoteStore = NoteStore.forContext(application)
+    val weatherStore: WeatherStore = WeatherStore.forContext(
+        context = application,
+        storage = keyValueStore,
+        dataUse = dataUseStore,
+    )
 
     private val _currentRoute = MutableStateFlow<ModuleRoute?>(null)
     val currentRoute: StateFlow<ModuleRoute?> = _currentRoute.asStateFlow()
+
+    private val _initialNoteId = MutableStateFlow<UUID?>(null)
+    val initialNoteId: StateFlow<UUID?> = _initialNoteId.asStateFlow()
 
     private val _now = MutableStateFlow(Instant.now())
     val now: StateFlow<Instant> = _now.asStateFlow()
@@ -134,6 +146,12 @@ class KitbagViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun refreshWeatherIfNeeded(force: Boolean = false) {
+        viewModelScope.launch(Dispatchers.IO) {
+            weatherStore.refresh(force = force)
+        }
+    }
+
     fun reloadFromBackground() {
         viewModelScope.launch(Dispatchers.IO) {
             reminderScheduler.reload()
@@ -142,8 +160,24 @@ class KitbagViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun flushNotes() {
+        viewModelScope.launch(Dispatchers.IO) {
+            noteStore.saveNow()
+        }
+    }
+
     fun openModule(route: ModuleRoute) {
+        _initialNoteId.value = null
         _currentRoute.value = route
+    }
+
+    fun openNote(noteId: UUID) {
+        _initialNoteId.value = noteId
+        _currentRoute.value = ModuleRoute.Notes
+    }
+
+    fun consumeInitialNote() {
+        _initialNoteId.value = null
     }
 
     fun consumeInitialCourse() {
@@ -154,6 +188,7 @@ class KitbagViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun goHome() {
+        _initialNoteId.value = null
         _currentRoute.value = null
     }
 
@@ -163,6 +198,7 @@ class KitbagViewModel(application: Application) : AndroidViewModel(application) 
 
     override fun onCleared() {
         super.onCleared()
+        noteStore.close()
         networkMonitor.unregister()
     }
 
@@ -184,12 +220,16 @@ class MainActivity : AppCompatActivity() {
             val deadlineBook by vm.deadlineStore.book.collectAsState()
             val subscriptions by vm.subscriptionStore.subscriptions.collectAsState()
             val eventsVersion by vm.subscriptionStore.eventsVersion.collectAsState()
+            val noteBook by vm.noteStore.book.collectAsState()
+            val forecast by vm.weatherStore.forecast.collectAsState()
+            val initialNoteId by vm.initialNoteId.collectAsState()
 
             LaunchedEffect(Unit) {
                 if (intent?.getBooleanExtra(ReminderReceiver.EXTRA_OPEN_CALENDAR, false) == true) {
                     vm.openModule(ModuleRoute.Calendar)
                 }
                 vm.refreshStaleSubscriptions()
+                vm.refreshWeatherIfNeeded(force = false)
                 while (true) {
                     vm.refreshClock()
                     delay(30_000L)
@@ -198,9 +238,16 @@ class MainActivity : AppCompatActivity() {
 
             DisposableEffect(lifecycleOwner) {
                 val observer = LifecycleEventObserver { _, event ->
-                    if (event == Lifecycle.Event.ON_RESUME) {
-                        vm.refreshClock()
-                        vm.reloadFromBackground()
+                    when (event) {
+                        Lifecycle.Event.ON_RESUME -> {
+                            vm.refreshClock()
+                            vm.reloadFromBackground()
+                            vm.refreshWeatherIfNeeded(force = false)
+                        }
+                        Lifecycle.Event.ON_STOP -> {
+                            vm.flushNotes()
+                        }
+                        else -> Unit
                     }
                 }
                 lifecycleOwner.lifecycle.addObserver(observer)
@@ -228,12 +275,14 @@ class MainActivity : AppCompatActivity() {
                     vm.subscriptionStore.upcomingForToday(now = now, zone = zone)
                         .map { SubscribedTodayItem.from(it, zone) }
                 }
-                val todayModel = remember(library, deadlineBook, subscribedToday, now, zone) {
+                val todayModel = remember(library, deadlineBook, noteBook, forecast, subscribedToday, now, zone) {
                     TodayModel.from(
                         library = library,
                         now = now,
                         zone = zone,
                         deadlines = deadlineBook.deadlines,
+                        notes = noteBook.notes,
+                        forecast = forecast,
                         subscribedEvents = subscribedToday,
                     )
                 }
@@ -250,6 +299,10 @@ class MainActivity : AppCompatActivity() {
                             timetableStore = vm.timetableStore,
                             gradeScaleStore = vm.gradeScaleStore,
                             onOpenModule = vm::openModule,
+                            noteStore = vm.noteStore,
+                            weatherStore = vm.weatherStore,
+                            deadlineStore = vm.deadlineStore,
+                            onOpenNote = vm::openNote,
                         )
                     } else {
                         ModuleScreen(
@@ -267,6 +320,10 @@ class MainActivity : AppCompatActivity() {
                             reminderScheduler = vm.reminderScheduler,
                             dataUseStore = vm.dataUseStore,
                             onSyncReminders = vm::syncReminders,
+                            noteStore = vm.noteStore,
+                            weatherStore = vm.weatherStore,
+                            initialNoteId = initialNoteId,
+                            onConsumeInitialNote = vm::consumeInitialNote,
                         )
                     }
                 }

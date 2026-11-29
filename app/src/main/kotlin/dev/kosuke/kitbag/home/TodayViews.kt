@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -26,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -43,6 +45,10 @@ import dev.kosuke.kitbag.theme.SectionHeading
 import dev.kosuke.kitbag.theme.ThemedCard
 import dev.kosuke.kitbag.theme.TodayLayout
 import dev.kosuke.kitbag.theme.strongColor
+import dev.kosuke.kitbag.weather.UnitPreference
+import dev.kosuke.kitbag.weather.WeatherFormat
+import dev.kosuke.kitbag.weather.icon
+import dev.kosuke.kitbag.weather.labelRes
 import java.time.Duration
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -208,6 +214,8 @@ fun TodayBody(
     visibleSections: List<TodaySection>,
     onOpenModule: (ModuleRoute) -> Unit,
     modifier: Modifier = Modifier,
+    weatherFormat: WeatherFormat = WeatherFormat(usesUSUnits = UnitPreference.AUTOMATIC.usesUSUnits()),
+    onOpenNote: ((UUID) -> Unit)? = null,
 ) {
     val style = LocalKitbagStyle.current
     val activeSections = visibleSections.filter { model.hasContent(it) }
@@ -227,7 +235,14 @@ fun TodayBody(
                 verticalArrangement = Arrangement.spacedBy(style.sectionSpacingDp.dp),
             ) {
                 for (section in activeSections) {
-                    TodaySectionCard(section = section, model = model, onOpenModule = onOpenModule, compact = false)
+                    TodaySectionCard(
+                        section = section,
+                        model = model,
+                        onOpenModule = onOpenModule,
+                        compact = false,
+                        weatherFormat = weatherFormat,
+                        onOpenNote = onOpenNote,
+                    )
                 }
             }
         }
@@ -237,6 +252,8 @@ fun TodayBody(
                 sections = activeSections,
                 model = model,
                 onOpenModule = onOpenModule,
+                weatherFormat = weatherFormat,
+                onOpenNote = onOpenNote,
                 modifier = modifier,
             )
         }
@@ -247,7 +264,13 @@ fun TodayBody(
                 verticalArrangement = Arrangement.spacedBy(style.sectionSpacingDp.dp),
             ) {
                 for (section in activeSections) {
-                    TodayEditorialSection(section = section, model = model, onOpenModule = onOpenModule)
+                    TodayEditorialSection(
+                        section = section,
+                        model = model,
+                        onOpenModule = onOpenModule,
+                        weatherFormat = weatherFormat,
+                        onOpenNote = onOpenNote,
+                    )
                 }
             }
         }
@@ -258,7 +281,14 @@ fun TodayBody(
                 verticalArrangement = Arrangement.spacedBy(style.sectionSpacingDp.dp),
             ) {
                 for (section in activeSections) {
-                    TodaySectionCard(section = section, model = model, onOpenModule = onOpenModule, compact = true)
+                    TodaySectionCard(
+                        section = section,
+                        model = model,
+                        onOpenModule = onOpenModule,
+                        compact = true,
+                        weatherFormat = weatherFormat,
+                        onOpenNote = onOpenNote,
+                    )
                 }
             }
         }
@@ -270,6 +300,8 @@ private fun BentoTodayLayout(
     sections: List<TodaySection>,
     model: TodayModel,
     onOpenModule: (ModuleRoute) -> Unit,
+    weatherFormat: WeatherFormat,
+    onOpenNote: ((UUID) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val style = LocalKitbagStyle.current
@@ -305,6 +337,8 @@ private fun BentoTodayLayout(
                             model = model,
                             onOpenModule = onOpenModule,
                             compact = true,
+                            weatherFormat = weatherFormat,
+                            onOpenNote = onOpenNote,
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -315,6 +349,8 @@ private fun BentoTodayLayout(
                     model = model,
                     onOpenModule = onOpenModule,
                     compact = false,
+                    weatherFormat = weatherFormat,
+                    onOpenNote = onOpenNote,
                 )
             }
         }
@@ -327,6 +363,8 @@ private fun TodaySectionCard(
     model: TodayModel,
     onOpenModule: (ModuleRoute) -> Unit,
     compact: Boolean,
+    weatherFormat: WeatherFormat,
+    onOpenNote: ((UUID) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val style = LocalKitbagStyle.current
@@ -338,7 +376,14 @@ private fun TodaySectionCard(
     ) {
         SectionHeading(title = stringResource(sectionTitleRes(section)))
         Spacer(modifier = Modifier.height(if (compact) 6.dp else 10.dp))
-        TodaySectionContent(section = section, model = model, onOpenModule = onOpenModule, compact = compact)
+        TodaySectionContent(
+            section = section,
+            model = model,
+            onOpenModule = onOpenModule,
+            compact = compact,
+            weatherFormat = weatherFormat,
+            onOpenNote = onOpenNote,
+        )
     }
 }
 
@@ -347,6 +392,8 @@ private fun TodayEditorialSection(
     section: TodaySection,
     model: TodayModel,
     onOpenModule: (ModuleRoute) -> Unit,
+    weatherFormat: WeatherFormat,
+    onOpenNote: ((UUID) -> Unit)?,
 ) {
     val colors = LocalKitbagColors.current
     Column(
@@ -359,7 +406,14 @@ private fun TodayEditorialSection(
     ) {
         SectionHeading(title = stringResource(sectionTitleRes(section)))
         Spacer(modifier = Modifier.height(8.dp))
-        TodaySectionContent(section = section, model = model, onOpenModule = onOpenModule, compact = false)
+        TodaySectionContent(
+            section = section,
+            model = model,
+            onOpenModule = onOpenModule,
+            compact = false,
+            weatherFormat = weatherFormat,
+            onOpenNote = onOpenNote,
+        )
         Spacer(modifier = Modifier.height(14.dp))
         HorizontalDivider(thickness = 1.dp, color = colors.rule)
     }
@@ -371,48 +425,109 @@ private fun TodaySectionContent(
     model: TodayModel,
     onOpenModule: (ModuleRoute) -> Unit,
     compact: Boolean,
+    weatherFormat: WeatherFormat,
+    onOpenNote: ((UUID) -> Unit)?,
 ) {
     when (section) {
-        TodaySection.WEATHER -> WeatherSummaryContent(model)
+        TodaySection.WEATHER -> WeatherCard(model = model, format = weatherFormat, compact = compact)
         TodaySection.NEXT_CLASS -> NextClassContent(model, onOpenModule, compact)
         TodaySection.TODAYS_CLASSES -> TodaysClassesContent(model, onOpenModule, compact)
         TodaySection.DUE_SOON -> DueSoonContent(model, onOpenModule)
-        TodaySection.PINNED_NOTES -> PinnedNotesContent(model, onOpenModule)
+        TodaySection.PINNED_NOTES -> PinnedNotesContent(model, onOpenModule, onOpenNote)
     }
 }
 
 @Composable
-private fun WeatherSummaryContent(model: TodayModel) {
+private fun WeatherCard(
+    model: TodayModel,
+    format: WeatherFormat,
+    compact: Boolean,
+) {
     val colors = LocalKitbagColors.current
     val forecast = model.forecast ?: return
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+    val todaySummary = forecast.today(model.now)
+    val rainChance = todaySummary?.precipitationProbabilityMax
+        ?: forecast.hours(from = model.now, count = 1).firstOrNull()?.precipitationProbability
+
+    val gradient = Brush.linearGradient(
+        colors = listOf(
+            colors.accentSoft,
+            colors.surfaceElevated.copy(alpha = 0.72f),
+        ),
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(gradient)
+            .padding(horizontal = if (compact) 10.dp else 12.dp, vertical = if (compact) 8.dp else 10.dp),
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = forecast.place.name,
-                style = MaterialTheme.typography.titleMedium,
-                color = colors.ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (forecast.place.detail.isNotBlank()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                Icon(
+                    imageVector = forecast.current.kind.icon(forecast.current.isDay),
+                    contentDescription = null,
+                    tint = colors.accent,
+                    modifier = Modifier.size(if (compact) 26.dp else 32.dp),
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = format.temperature(forecast.current.temperature),
+                        style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium,
+                        color = colors.ink,
+                    )
+                    Text(
+                        text = stringResource(forecast.current.kind.labelRes()),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.inkSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    text = forecast.place.detail,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.inkSecondary,
+                    text = forecast.place.name,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colors.ink,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (todaySummary != null) {
+                    Text(
+                        text = stringResource(
+                            R.string.weather_high_low_fmt,
+                            format.temperature(todaySummary.maxTemperature),
+                            format.temperature(todaySummary.minTemperature),
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.inkSecondary,
+                        maxLines = 1,
+                    )
+                }
+                if (rainChance != null && rainChance >= 10.0) {
+                    Text(
+                        text = stringResource(
+                            R.string.weather_rain_short_fmt,
+                            format.percent(rainChance),
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.accent,
+                        maxLines = 1,
+                    )
+                }
             }
         }
-        Text(
-            text = "${forecast.current.temperature.toInt()}°",
-            style = MaterialTheme.typography.headlineMedium,
-            color = colors.ink,
-        )
     }
 }
 
@@ -711,22 +826,45 @@ private fun DueSoonContent(
 private fun PinnedNotesContent(
     model: TodayModel,
     onOpenModule: (ModuleRoute) -> Unit,
+    onOpenNote: ((UUID) -> Unit)? = null,
 ) {
     val colors = LocalKitbagColors.current
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onOpenModule(ModuleRoute.Notes) },
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         for (note in model.pinnedNotes.take(3)) {
-            Text(
-                text = note.title.ifBlank { stringResource(R.string.today_new_note) },
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable {
+                        if (onOpenNote != null) {
+                            onOpenNote(note.id)
+                        } else {
+                            onOpenModule(ModuleRoute.Notes)
+                        }
+                    }
+                    .padding(vertical = 2.dp),
+            ) {
+                Text(
+                    text = note.title.ifBlank { stringResource(R.string.today_new_note) },
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = colors.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (note.preview.isNotBlank()) {
+                    Text(
+                        text = note.preview,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.inkSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
     }
 }

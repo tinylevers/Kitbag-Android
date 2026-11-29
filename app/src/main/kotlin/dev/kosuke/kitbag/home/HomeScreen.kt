@@ -75,6 +75,8 @@ import dev.kosuke.kitbag.core.AuthorApp
 import dev.kosuke.kitbag.core.GPA
 import dev.kosuke.kitbag.gpa.GpaScreen
 import dev.kosuke.kitbag.gpa.GradeScaleStore
+import dev.kosuke.kitbag.notes.NoteStore
+import dev.kosuke.kitbag.notes.NotesScreen
 import dev.kosuke.kitbag.settings.DataUseScreen
 import dev.kosuke.kitbag.settings.RemindersSettingsScreen
 import dev.kosuke.kitbag.support.DataUseStore
@@ -92,9 +94,14 @@ import dev.kosuke.kitbag.theme.ThemedCard
 import dev.kosuke.kitbag.theme.ToolsLayout
 import dev.kosuke.kitbag.timetable.TimetableScreen
 import dev.kosuke.kitbag.timetable.TimetableStore
+import dev.kosuke.kitbag.weather.UnitPreference
+import dev.kosuke.kitbag.weather.WeatherFormat
+import dev.kosuke.kitbag.weather.WeatherScreen
+import dev.kosuke.kitbag.weather.WeatherStore
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
+import java.util.UUID
 
 /**
  * Primary Home screen with pinned [TodayHeader], customizable Today agenda, Tools launcher,
@@ -108,12 +115,26 @@ fun HomeScreen(
     gradeScaleStore: GradeScaleStore,
     onOpenModule: (ModuleRoute) -> Unit,
     modifier: Modifier = Modifier,
+    noteStore: NoteStore? = null,
+    weatherStore: WeatherStore? = null,
+    deadlineStore: DeadlineStore? = null,
+    onOpenNote: ((UUID) -> Unit)? = null,
 ) {
     val visibleSections by layoutStore.visibleSections.collectAsState()
     val visibleTools by layoutStore.visibleTools.collectAsState()
     val library by timetableStore.library.collectAsState()
     val chosenScaleId by gradeScaleStore.chosenId.collectAsState()
     val customScales by gradeScaleStore.scales.collectAsState()
+    val noteBookState = noteStore?.book?.collectAsState()
+    val weatherForecastState = weatherStore?.forecast?.collectAsState()
+    val unitPreferenceState = weatherStore?.unitPreference?.collectAsState()
+    val deadlineBookState = deadlineStore?.book?.collectAsState()
+
+    val locale = Locale.getDefault()
+    val weatherFormat = remember(unitPreferenceState?.value, locale) {
+        val pref = unitPreferenceState?.value ?: UnitPreference.AUTOMATIC
+        WeatherFormat(usesUSUnits = pref.usesUSUnits(locale))
+    }
 
     val cumulativeGpaText = remember(library, chosenScaleId, customScales) {
         val inputs = library.ordered.map { term ->
@@ -130,6 +151,12 @@ fun HomeScreen(
         GPA.cumulative(inputs)?.let { String.format(Locale.ROOT, "%.2f", it.gpa) }
     }
     val activeTermTitle = todayModel.activeTerm?.title?.takeIf { it.isNotBlank() }
+    val openDeadlineCount = deadlineBookState?.value?.deadlines?.count { !it.isDone }
+    val noteCount = noteBookState?.value?.notes?.count { !it.isEmpty }
+    val currentForecast = weatherForecastState?.value ?: todayModel.forecast
+    val weatherSubtitle = currentForecast?.let {
+        "${weatherFormat.temperature(it.current.temperature)} · ${it.place.name}"
+    }
 
     ThemedBackground(modifier = modifier) {
         Column(
@@ -149,12 +176,17 @@ fun HomeScreen(
                     model = todayModel,
                     visibleSections = visibleSections,
                     onOpenModule = onOpenModule,
+                    weatherFormat = weatherFormat,
+                    onOpenNote = onOpenNote,
                 )
                 ToolsView(
                     tools = visibleTools,
                     activeTermTitle = activeTermTitle,
                     cumulativeGpaText = cumulativeGpaText,
                     onSelectTool = { onOpenModule(ModuleRoute.fromModuleId(it)) },
+                    openDeadlineCount = openDeadlineCount,
+                    noteCount = noteCount,
+                    weatherSubtitle = weatherSubtitle,
                 )
                 AuthorAppsRow()
                 Spacer(modifier = Modifier.height(12.dp))
@@ -173,6 +205,9 @@ fun ToolsView(
     cumulativeGpaText: String?,
     onSelectTool: (ModuleId) -> Unit,
     modifier: Modifier = Modifier,
+    openDeadlineCount: Int? = null,
+    noteCount: Int? = null,
+    weatherSubtitle: String? = null,
 ) {
     val style = LocalKitbagStyle.current
     val colors = LocalKitbagColors.current
@@ -266,7 +301,14 @@ fun ToolsView(
                     columns = 2,
                     spacing = 10.dp,
                 ) { tool ->
-                    val subtitle = toolSubtitle(tool, activeTermTitle, cumulativeGpaText)
+                    val subtitle = toolSubtitle(
+                        tool = tool,
+                        activeTermTitle = activeTermTitle,
+                        cumulativeGpaText = cumulativeGpaText,
+                        openDeadlineCount = openDeadlineCount,
+                        noteCount = noteCount,
+                        weatherSubtitle = weatherSubtitle,
+                    )
                     ThemedCard(
                         modifier = Modifier.weight(1f),
                         contentPadding = PaddingValues(14.dp),
@@ -314,7 +356,14 @@ fun ToolsView(
             ToolsLayout.LIST -> {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     tools.forEachIndexed { index, tool ->
-                        val subtitle = toolSubtitle(tool, activeTermTitle, cumulativeGpaText)
+                        val subtitle = toolSubtitle(
+                            tool = tool,
+                            activeTermTitle = activeTermTitle,
+                            cumulativeGpaText = cumulativeGpaText,
+                            openDeadlineCount = openDeadlineCount,
+                            noteCount = noteCount,
+                            weatherSubtitle = weatherSubtitle,
+                        )
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -390,16 +439,19 @@ private fun ToolGrid(
     }
 }
 
-@Composable
 private fun toolSubtitle(
     tool: ModuleId,
     activeTermTitle: String?,
     cumulativeGpaText: String?,
+    openDeadlineCount: Int?,
+    noteCount: Int?,
+    weatherSubtitle: String?,
 ): String? = when (tool) {
     ModuleId.TIMETABLE -> activeTermTitle
+    ModuleId.CALENDAR -> openDeadlineCount?.takeIf { it > 0 }?.toString()
+    ModuleId.NOTES -> noteCount?.takeIf { it > 0 }?.toString()
+    ModuleId.WEATHER -> weatherSubtitle
     ModuleId.GPA -> cumulativeGpaText
-    ModuleId.CALENDAR -> null
-    ModuleId.NOTES, ModuleId.WEATHER -> stringResource(R.string.coming_in_k14_title)
     ModuleId.SETTINGS -> null
 }
 
@@ -524,6 +576,10 @@ fun ModuleScreen(
     reminderScheduler: ReminderScheduler? = null,
     dataUseStore: DataUseStore? = null,
     onSyncReminders: SettingsRouteCallback = {},
+    noteStore: NoteStore? = null,
+    weatherStore: WeatherStore? = null,
+    initialNoteId: UUID? = null,
+    onConsumeInitialNote: () -> Unit = {},
 ) {
     val colors = LocalKitbagColors.current
     var settingsSubRoute by remember(route) { mutableStateOf(SettingsSubRoute.MAIN) }
@@ -595,12 +651,36 @@ fun ModuleScreen(
                             zone = ZoneId.systemDefault(),
                         )
                     } else {
-                        ComingInK14View(ModuleId.CALENDAR)
+                        Box(modifier = Modifier.fillMaxSize())
                     }
                 }
 
-                ModuleRoute.Notes -> ComingInK14View(ModuleId.NOTES)
-                ModuleRoute.Weather -> ComingInK14View(ModuleId.WEATHER)
+                ModuleRoute.Notes -> {
+                    if (noteStore != null) {
+                        NotesScreen(
+                            noteStore = noteStore,
+                            timetableStore = timetableStore,
+                            now = now,
+                            zone = ZoneId.systemDefault(),
+                            initialNoteId = initialNoteId,
+                            onConsumeInitialNote = onConsumeInitialNote,
+                        )
+                    } else {
+                        Box(modifier = Modifier.fillMaxSize())
+                    }
+                }
+
+                ModuleRoute.Weather -> {
+                    if (weatherStore != null && dataUseStore != null) {
+                        WeatherScreen(
+                            weatherStore = weatherStore,
+                            dataUseStore = dataUseStore,
+                            now = now,
+                        )
+                    } else {
+                        Box(modifier = Modifier.fillMaxSize())
+                    }
+                }
 
                 ModuleRoute.Settings -> {
                     if (settingsSubRoute == SettingsSubRoute.DATA_USE && dataUseStore != null) {
@@ -698,56 +778,6 @@ fun ModuleTopBar(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             content = actions,
         )
-    }
-}
-
-@Composable
-private fun ComingInK14View(module: ModuleId) {
-    val colors = LocalKitbagColors.current
-    Column(modifier = Modifier.fillMaxSize()) {
-        ModuleTopBar(title = stringResource(module.labelRes))
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(20.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            ThemedCard(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(52.dp)
-                            .clip(CircleShape)
-                            .background(colors.accentSoft),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = module.icon(),
-                            contentDescription = null,
-                            tint = colors.accent,
-                            modifier = Modifier.size(26.dp),
-                        )
-                    }
-                    Text(
-                        text = stringResource(R.string.coming_in_k14_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = colors.ink,
-                    )
-                    Text(
-                        text = stringResource(R.string.coming_in_k14_body),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.inkSecondary,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-            }
-        }
     }
 }
 
