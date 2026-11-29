@@ -571,4 +571,18 @@
     <string name="about_open_meteo_detail">Weather forecasts and geocoding provided by Open-Meteo.com under CC BY 4.0.</string>
     <string name="about_libraries_heading">Open-Source Libraries</string>
     <string name="about_libraries_footer">No proprietary Google Play Services SDKs are included in this app.</string>
+    <string name="widget_timetable_label">Kitbag Timetable</string>
+    <string name="widget_timetable_description">Current and next class, today\'s schedule, and week overview.</string>
+    <string name="widget_timetable_now">Now</string>
+    <string name="widget_timetable_next">Next</string>
+    <string name="widget_timetable_today_heading">Today</string>
+    <string name="widget_timetable_week_heading">This week</string>
+    <string name="widget_timetable_empty">No classes scheduled</string>
+    <string name="widget_timetable_done_today">No more classes today</string>
+    <string name="widget_deadlines_label">Kitbag Deadlines</string>
+    <string name="widget_deadlines_description">Upcoming deadlines with one-tap done completion.</string>
+    <string name="widget_deadlines_heading">Deadlines</string>
+    <string name="widget_deadlines_overdue_fmt">%1$d overdue</string>
+    <string name="widget_deadlines_empty">All caught up</string>
+    <string name="widget_deadlines_mark_done">Mark done</string>
 </resources>

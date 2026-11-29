@@ -22,6 +22,7 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -57,16 +58,20 @@ import dev.kosuke.kitbag.theme.LocalKitbagColors
 import dev.kosuke.kitbag.theme.ThemeStore
 import dev.kosuke.kitbag.timetable.TimetableStore
 import dev.kosuke.kitbag.weather.WeatherStore
+import dev.kosuke.kitbag.widgets.TimetableWidget
+import dev.kosuke.kitbag.widgets.WidgetUpdater
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.ZoneId
+import java.util.Locale
 import java.util.UUID
 
 /**
@@ -128,6 +133,8 @@ class KitbagViewModel(application: Application) : AndroidViewModel(application) 
     private val _now = MutableStateFlow(Instant.now())
     val now: StateFlow<Instant> = _now.asStateFlow()
 
+    private var lastKnownLocaleTag: String = Locale.getDefault().toLanguageTag()
+
     init {
         viewModelScope.launch(Dispatchers.IO) {
             combine(
@@ -145,6 +152,21 @@ class KitbagViewModel(application: Application) : AndroidViewModel(application) 
                 )
             }
         }
+        viewModelScope.launch(Dispatchers.IO) {
+            timetableStore.library.drop(1).collect {
+                WidgetUpdater.refreshTimetable(getApplication())
+            }
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            deadlineStore.book.drop(1).collect {
+                WidgetUpdater.refreshDeadlines(getApplication())
+            }
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            languageStore.choice.drop(1).collect {
+                WidgetUpdater.refreshAll(getApplication())
+            }
+        }
     }
 
     fun syncReminders() {
@@ -155,6 +177,27 @@ class KitbagViewModel(application: Application) : AndroidViewModel(application) 
                 preferences = notificationPreferencesStore.preferences.value,
                 courseCode = { id -> id?.let { timetableStore.course(it)?.code } },
             )
+        }
+    }
+
+    fun refreshWidgets() {
+        viewModelScope.launch(Dispatchers.IO) {
+            WidgetUpdater.refreshAll(getApplication())
+        }
+    }
+
+    fun syncLocaleAndWidgets() {
+        val choiceChanged = languageStore.syncFromAppliedLocales()
+        val currentLocaleTag = Locale.getDefault().toLanguageTag()
+        val localeTagChanged = currentLocaleTag != lastKnownLocaleTag
+        if (localeTagChanged) {
+            lastKnownLocaleTag = currentLocaleTag
+        }
+        if (choiceChanged) {
+            syncReminders()
+        }
+        if (choiceChanged || localeTagChanged) {
+            refreshWidgets()
         }
     }
 
@@ -202,18 +245,31 @@ class KitbagViewModel(application: Application) : AndroidViewModel(application) 
         }
         languageStore.reload(apply = true)
         syncReminders()
+        withContext(Dispatchers.IO) {
+            WidgetUpdater.refreshAll(getApplication())
+        }
     }
 
     fun handleIncomingIntent(intent: Intent?) {
         if (intent == null) return
+        if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return
+        if (intent.getBooleanExtra(EXTRA_INTENT_CONSUMED, false)) return
+        if (intent.getBooleanExtra(TimetableWidget.EXTRA_OPEN_TIMETABLE, false)) {
+            intent.removeExtra(TimetableWidget.EXTRA_OPEN_TIMETABLE)
+            intent.putExtra(EXTRA_INTENT_CONSUMED, true)
+            openModule(ModuleRoute.Timetable())
+            return
+        }
         if (intent.getBooleanExtra(ReminderReceiver.EXTRA_OPEN_CALENDAR, false)) {
             intent.removeExtra(ReminderReceiver.EXTRA_OPEN_CALENDAR)
+            intent.putExtra(EXTRA_INTENT_CONSUMED, true)
             openModule(ModuleRoute.Calendar)
             return
         }
         if (intent.action == Intent.ACTION_VIEW) {
             val uri = intent.data ?: return
             intent.data = null
+            intent.putExtra(EXTRA_INTENT_CONSUMED, true)
             viewModelScope.launch {
                 val outcome = withContext(Dispatchers.IO) {
                     inspectUriToTempFile(getApplication(), backupManager, uri)
@@ -298,6 +354,7 @@ class KitbagViewModel(application: Application) : AndroidViewModel(application) 
 
     companion object {
         private const val PREFS_NAME = "kitbag_preferences"
+        private const val EXTRA_INTENT_CONSUMED = "dev.kosuke.kitbag.extra.INTENT_CONSUMED"
     }
 }
 
@@ -305,6 +362,10 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val initialVm = ViewModelProvider(this)[KitbagViewModel::class.java]
+        if (savedInstanceState == null) {
+            initialVm.handleIncomingIntent(intent)
+        }
         setContent {
             val vm: KitbagViewModel = viewModel()
             val lifecycleOwner = LocalLifecycleOwner.current
@@ -321,10 +382,7 @@ class MainActivity : AppCompatActivity() {
             val openBackupToken by vm.openBackupToken.collectAsState()
 
             LaunchedEffect(Unit) {
-                if (vm.languageStore.syncFromAppliedLocales()) {
-                    vm.syncReminders()
-                }
-                vm.handleIncomingIntent(intent)
+                vm.syncLocaleAndWidgets()
                 vm.refreshStaleSubscriptions()
                 vm.refreshWeatherIfNeeded(force = false)
                 while (true) {
@@ -338,9 +396,7 @@ class MainActivity : AppCompatActivity() {
                     when (event) {
                         Lifecycle.Event.ON_RESUME -> {
                             vm.refreshClock()
-                            if (vm.languageStore.syncFromAppliedLocales()) {
-                                vm.syncReminders()
-                            }
+                            vm.syncLocaleAndWidgets()
                             vm.reloadFromBackground(runDailyBackupAfter = true)
                             vm.refreshWeatherIfNeeded(force = false)
                         }
@@ -441,7 +497,7 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        val vm = androidx.lifecycle.ViewModelProvider(this)[KitbagViewModel::class.java]
+        val vm = ViewModelProvider(this)[KitbagViewModel::class.java]
         vm.handleIncomingIntent(intent)
     }
 }

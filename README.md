@@ -15,8 +15,10 @@ No account, no analytics, no advertising, no location permission, and no server 
 Requires JDK 21 and the Android SDK (`ANDROID_HOME`).
 
 ```bash
-./gradlew :core:test          # Pure Kotlin/JVM KitbagCore unit tests
-./gradlew :app:assembleDebug  # Debug APK build
+./gradlew :core:test               # Pure Kotlin/JVM KitbagCore unit tests
+./gradlew :app:testDebugUnitTest   # Android app unit tests
+./gradlew :app:assembleDebug :app:lintDebug  # Debug APK build & lint
+./gradlew :app:assembleRelease     # R8-shrunk release APK build
 ```
 
 ## Licence

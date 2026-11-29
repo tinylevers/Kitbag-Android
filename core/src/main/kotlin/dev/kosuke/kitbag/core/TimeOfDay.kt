@@ -18,6 +18,8 @@ class TimeOfDay private constructor(
     val minutes: Int,
 ) : Comparable<TimeOfDay> {
 
+    constructor(hour: Int, minute: Int) : this(clampMinutes(hour, minute))
+
     val hour: Int
         get() = minutes / 60
 
@@ -48,12 +50,13 @@ class TimeOfDay private constructor(
         private const val MIN_MINUTES = 0
         private const val MAX_MINUTES = 1440
 
-        fun of(hour: Int, minute: Int = 0): TimeOfDay {
-            val total = (hour.toLong() * 60L + minute.toLong())
+        fun of(hour: Int, minute: Int = 0): TimeOfDay =
+            TimeOfDay(clampMinutes(hour, minute))
+
+        private fun clampMinutes(hour: Int, minute: Int): Int =
+            (hour.toLong() * 60L + minute.toLong())
                 .coerceIn(MIN_MINUTES.toLong(), MAX_MINUTES.toLong())
                 .toInt()
-            return TimeOfDay(total)
-        }
 
         fun ofMinutes(minutes: Int): TimeOfDay =
             TimeOfDay(minutes.coerceIn(MIN_MINUTES, MAX_MINUTES))

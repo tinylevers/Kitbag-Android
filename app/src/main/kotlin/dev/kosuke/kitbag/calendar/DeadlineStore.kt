@@ -14,17 +14,24 @@ import kotlinx.serialization.json.JsonObject
 import java.io.File
 import java.io.IOException
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Atomic JSON store for [DeadlineBook] with non-overwriting quarantine via
  * [AppFiles.setAsideUnreadable] when an existing file cannot be parsed.
  */
 class DeadlineStore(
-    private val dataDir: File,
+    dataDir: File,
     private val nowMillis: () -> Long = System::currentTimeMillis,
     var onChanged: (() -> Unit)? = null,
 ) {
-    private val file = File(dataDir, FILE_NAME)
+    private val file: File = if (!dataDir.isDirectory && dataDir.name.endsWith(".json", ignoreCase = true)) {
+        dataDir
+    } else {
+        File(dataDir, FILE_NAME)
+    }
+    private val ioLock: Any
+        get() = lockForFile(file)
 
     private val _book = MutableStateFlow(DeadlineBook())
     val book: StateFlow<DeadlineBook> = _book.asStateFlow()
@@ -36,17 +43,23 @@ class DeadlineStore(
     val lastSaveFailed: StateFlow<Boolean> = _lastSaveFailed.asStateFlow()
 
     init {
-        loadFromDisk()
+        synchronized(ioLock) {
+            loadFromDisk()
+        }
     }
 
-    @Synchronized
-    fun upsert(deadline: Deadline) {
+    internal fun <T> withFileLock(block: () -> T): T = synchronized(ioLock) { block() }
+
+    fun upsert(deadline: Deadline) = synchronized(ioLock) {
         persist(_book.value.upserted(deadline))
     }
 
-    @Synchronized
-    fun importDeadlines(deadlines: List<Deadline>) {
-        if (deadlines.isEmpty()) return
+    fun add(deadline: Deadline) = synchronized(ioLock) {
+        upsert(deadline)
+    }
+
+    fun importDeadlines(deadlines: List<Deadline>) = synchronized(ioLock) {
+        if (deadlines.isEmpty()) return@synchronized
         var next = _book.value
         for (deadline in deadlines) {
             next = next.upserted(deadline)
@@ -54,22 +67,24 @@ class DeadlineStore(
         persist(next)
     }
 
-    @Synchronized
-    fun setDone(id: UUID, done: Boolean) {
-        val current = _book.value.deadlines.firstOrNull { it.id == id } ?: return
-        if (current.isDone == done) return
+    fun setDone(id: UUID, done: Boolean) = synchronized(ioLock) {
+        val current = _book.value.deadlines.firstOrNull { it.id == id } ?: return@synchronized
+        if (current.isDone == done) return@synchronized
         persist(_book.value.upserted(current.copy(isDone = done)))
     }
 
-    @Synchronized
-    fun remove(id: UUID) {
+    fun toggleDone(id: UUID) = synchronized(ioLock) {
+        val current = _book.value.deadlines.firstOrNull { it.id == id } ?: return@synchronized
+        persist(_book.value.upserted(current.copy(isDone = !current.isDone)))
+    }
+
+    fun remove(id: UUID) = synchronized(ioLock) {
         val next = _book.value.removed(id)
-        if (next == _book.value) return
+        if (next == _book.value) return@synchronized
         persist(next)
     }
 
-    @Synchronized
-    fun reload() {
+    fun reload() = synchronized(ioLock) {
         loadFromDisk()
     }
 
@@ -101,18 +116,28 @@ class DeadlineStore(
     }
 
     private fun persist(next: DeadlineBook) {
-        _book.value = next
         try {
             AppFiles.writeAtomically(file, next.fileData())
             _lastSaveFailed.value = false
         } catch (_: IOException) {
             _lastSaveFailed.value = true
         }
+        _book.value = next
         onChanged?.invoke()
     }
 
     companion object {
         const val FILE_NAME = "deadlines.json"
+        private val fileLocks = ConcurrentHashMap<String, Any>()
+
+        private fun lockForFile(file: File): Any {
+            val key = try {
+                file.canonicalPath
+            } catch (_: IOException) {
+                file.absolutePath
+            }
+            return fileLocks.computeIfAbsent(key) { Any() }
+        }
 
         fun forContext(
             context: Context,

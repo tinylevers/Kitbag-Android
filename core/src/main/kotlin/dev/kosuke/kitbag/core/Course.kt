@@ -30,6 +30,9 @@ enum class CourseColor(val rawValue: String) {
     ;
 
     companion object {
+        val COBALT: CourseColor
+            get() = PERIWINKLE
+
         fun fromRawValue(rawValue: String): CourseColor? =
             entries.firstOrNull { it.rawValue.equals(rawValue, ignoreCase = true) }
     }
@@ -65,6 +68,26 @@ class Meeting(
     val instructor: String = "",
 ) {
     val days: List<Weekday> = normalizeDays(days)
+
+    constructor(
+        id: UUID = UUID.randomUUID(),
+        kind: String = "",
+        section: String = "",
+        days: Set<Weekday>,
+        start: TimeOfDay,
+        end: TimeOfDay,
+        location: String = "",
+        instructor: String = "",
+    ) : this(
+        id = id,
+        kind = kind,
+        section = section,
+        days = days.toList(),
+        start = start,
+        end = end,
+        location = location,
+        instructor = instructor,
+    )
 
     val label: String
         get() = listOf(kind, section).filter { it.isNotEmpty() }.joinToString(" ")

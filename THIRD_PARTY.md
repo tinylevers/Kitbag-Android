@@ -29,6 +29,7 @@ All shipped AndroidX/Kotlin libraries and data attributions are recorded here wi
 | AndroidX Lifecycle Runtime / Compose / ViewModel | `androidx.lifecycle:lifecycle-runtime-ktx`, `lifecycle-runtime-compose`, `lifecycle-viewmodel-compose` | `2.10.0` | Apache-2.0 |
 | Jetpack Compose BOM | `androidx.compose:compose-bom` (`ui`, `ui-tooling-preview`, `material3`, `material-icons-extended`) | `2026.03.01` | Apache-2.0 |
 | AndroidX DocumentFile (SAF backup folder access) | `androidx.documentfile:documentfile` | `1.0.1` | Apache-2.0 |
+| Jetpack Glance AppWidget & Material 3 (Home Screen widgets) | `androidx.glance:glance-appwidget`, `androidx.glance:glance-material3` | `1.1.1` | Apache-2.0 |
 | AndroidX WorkManager (scheduled daily backups) | `androidx.work:work-runtime-ktx` | `2.12.0` | Apache-2.0 |
 | OkHttp (ephemeral diskless HTTP client) | `com.squareup.okhttp3:okhttp` | `4.12.0` | Apache-2.0 |
 | PDFBox-Android (grade-list PDF text extraction) | `com.tom-roush:pdfbox-android` | `2.0.27.0` | Apache-2.0 |

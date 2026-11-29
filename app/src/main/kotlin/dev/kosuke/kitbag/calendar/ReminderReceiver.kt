@@ -11,6 +11,7 @@ import dev.kosuke.kitbag.MainActivity
 import dev.kosuke.kitbag.R
 import dev.kosuke.kitbag.support.SharedPreferencesKeyValueStore
 import dev.kosuke.kitbag.timetable.TimetableStore
+import dev.kosuke.kitbag.widgets.WidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -177,6 +178,9 @@ class ReminderReceiver : BroadcastReceiver() {
                         preferences = prefsStore.preferences.value,
                         courseCode = { id -> id?.let { timetableStore.course(it)?.code } },
                     )
+                    if (deadlineAction == DeadlineAction.DONE) {
+                        WidgetUpdater.refreshDeadlines(context)
+                    }
                 }
             } catch (_: Exception) {
                 // Prevent background receiver exceptions from crashing the app process.
@@ -204,6 +208,7 @@ class ReminderReceiver : BroadcastReceiver() {
                         preferences = prefsStore.preferences.value,
                         courseCode = { id -> id?.let { timetableStore.course(it)?.code } },
                     )
+                    WidgetUpdater.refreshAll(context)
                 }
             } catch (_: Exception) {
                 // Prevent background receiver exceptions from crashing the app process.
@@ -231,6 +236,6 @@ class ReminderReceiver : BroadcastReceiver() {
 
         private const val PREFS_NAME = "kitbag_preferences"
         private val receiverScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-        private val receiverMutex = Mutex()
+        internal val receiverMutex = Mutex()
     }
 }

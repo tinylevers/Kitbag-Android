@@ -19,6 +19,7 @@ import java.io.IOException
 import java.time.Instant
 import java.time.ZoneId
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Persistence store for [TimetableLibrary] supporting atomic writes, legacy single-term migration,
@@ -28,6 +29,9 @@ class TimetableStore(
     private val file: File,
     private val legacyFile: File? = null,
 ) {
+    private val ioLock: Any
+        get() = lockForFile(file)
+
     private val _library = MutableStateFlow(TimetableLibrary())
     val library: StateFlow<TimetableLibrary> = _library.asStateFlow()
 
@@ -38,7 +42,9 @@ class TimetableStore(
     val lastSaveFailed: StateFlow<Boolean> = _lastSaveFailed.asStateFlow()
 
     init {
-        loadInitial()
+        synchronized(ioLock) {
+            loadInitial()
+        }
     }
 
     private fun loadInitial() {
@@ -67,6 +73,7 @@ class TimetableStore(
             AppFiles.setAsideUnreadable(legacyFile)
             _setAsideUnreadableFile.value = true
         }
+        _library.value = TimetableLibrary()
     }
 
     fun dismissUnreadableNotice() {
@@ -77,8 +84,7 @@ class TimetableStore(
         _lastSaveFailed.value = false
     }
 
-    fun reload() {
-        _library.value = TimetableLibrary()
+    fun reload() = synchronized(ioLock) {
         loadInitial()
     }
 
@@ -95,20 +101,14 @@ class TimetableStore(
     fun termForCourse(courseId: UUID): Timetable? =
         _library.value.timetables.firstOrNull { it.course(courseId) != null }
 
-    fun setPreferredTerm(id: UUID?) {
-        persist(_library.value.copy(preferredID = id))
-    }
+    fun setPreferredTerm(id: UUID?) = updateLibrary { it.copy(preferredID = id) }
 
-    fun upsertTerm(term: Timetable) {
-        persist(_library.value.upserted(term))
-    }
+    fun upsertTerm(term: Timetable) = updateLibrary { it.upserted(term) }
 
-    fun deleteTerm(termId: UUID) {
-        persist(_library.value.removed(termId))
-    }
+    fun deleteTerm(termId: UUID) = updateLibrary { it.removed(termId) }
 
-    fun upsertCourse(course: Course, termId: UUID) {
-        val existingTerm = term(termId) ?: return
+    fun upsertCourse(course: Course, termId: UUID) = synchronized(ioLock) {
+        val existingTerm = term(termId) ?: return@synchronized
         val existingIdx = existingTerm.courses.indexOfFirst { it.id == course.id }
         val nextCourses = if (existingIdx >= 0) {
             existingTerm.courses.toMutableList().apply { set(existingIdx, course) }
@@ -118,8 +118,8 @@ class TimetableStore(
         upsertTerm(existingTerm.copy(courses = nextCourses))
     }
 
-    fun deleteCourse(courseId: UUID, termId: UUID) {
-        val existingTerm = term(termId) ?: return
+    fun deleteCourse(courseId: UUID, termId: UUID) = synchronized(ioLock) {
+        val existingTerm = term(termId) ?: return@synchronized
         val nextCourses = existingTerm.courses.filterNot { it.id == courseId }
         upsertTerm(existingTerm.copy(courses = nextCourses))
     }
@@ -146,31 +146,31 @@ class TimetableStore(
         }
     }
 
-    fun setGrade(grade: String?, courseId: UUID, termId: UUID) {
-        val existingTerm = term(termId) ?: return
-        val target = existingTerm.course(courseId) ?: return
+    fun setGrade(grade: String?, courseId: UUID, termId: UUID) = synchronized(ioLock) {
+        val existingTerm = term(termId) ?: return@synchronized
+        val target = existingTerm.course(courseId) ?: return@synchronized
         val normalized = grade?.trim()?.takeIf { it.isNotEmpty() }
         upsertCourse(target.copy(grade = normalized), termId)
     }
 
-    fun setCourseGpaMode(mode: GPAMode, courseId: UUID, termId: UUID) {
-        val existingTerm = term(termId) ?: return
-        val target = existingTerm.course(courseId) ?: return
+    fun setCourseGpaMode(mode: GPAMode, courseId: UUID, termId: UUID) = synchronized(ioLock) {
+        val existingTerm = term(termId) ?: return@synchronized
+        val target = existingTerm.course(courseId) ?: return@synchronized
         upsertCourse(target.copy(gpaMode = mode), termId)
     }
 
-    fun setTermGradeScale(scaleId: String?, termId: UUID) {
-        val existingTerm = term(termId) ?: return
+    fun setTermGradeScale(scaleId: String?, termId: UUID) = synchronized(ioLock) {
+        val existingTerm = term(termId) ?: return@synchronized
         val canonical = scaleId?.let(GradeScale::canonicalID)
         upsertTerm(existingTerm.copy(gradeScaleID = canonical))
     }
 
-    fun setTermCountsInCumulativeGpa(counts: Boolean, termId: UUID) {
-        val existingTerm = term(termId) ?: return
+    fun setTermCountsInCumulativeGpa(counts: Boolean, termId: UUID) = synchronized(ioLock) {
+        val existingTerm = term(termId) ?: return@synchronized
         upsertTerm(existingTerm.copy(countsInCumulativeGPA = counts))
     }
 
-    fun updateLibrary(transform: (TimetableLibrary) -> TimetableLibrary) {
+    fun updateLibrary(transform: (TimetableLibrary) -> TimetableLibrary) = synchronized(ioLock) {
         persist(transform(_library.value))
     }
 
@@ -218,13 +218,13 @@ class TimetableStore(
         term(termId)?.fileData()
 
     private fun persist(next: TimetableLibrary) {
-        _library.value = next
         try {
             AppFiles.writeAtomically(file, next.fileData())
             _lastSaveFailed.value = false
         } catch (_: IOException) {
             _lastSaveFailed.value = true
         }
+        _library.value = next
     }
 
     private fun decodeLibraryFile(source: File): TimetableLibrary? = try {
@@ -250,6 +250,17 @@ class TimetableStore(
     }
 
     companion object {
+        private val fileLocks = ConcurrentHashMap<String, Any>()
+
+        private fun lockForFile(file: File): Any {
+            val key = try {
+                file.canonicalPath
+            } catch (_: IOException) {
+                file.absolutePath
+            }
+            return fileLocks.computeIfAbsent(key) { Any() }
+        }
+
         fun forContext(context: Context): TimetableStore = TimetableStore(
             file = AppFiles.timetablesFile(context),
             legacyFile = AppFiles.legacyTimetableFile(context),

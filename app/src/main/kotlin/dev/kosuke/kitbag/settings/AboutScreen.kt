@@ -136,6 +136,18 @@ object ThirdPartyLicenses {
             license = "Apache-2.0",
         ),
         LibraryLicense(
+            name = "Jetpack Glance AppWidget",
+            artifact = "androidx.glance:glance-appwidget",
+            version = "1.1.1",
+            license = "Apache-2.0",
+        ),
+        LibraryLicense(
+            name = "Jetpack Glance Material 3",
+            artifact = "androidx.glance:glance-material3",
+            version = "1.1.1",
+            license = "Apache-2.0",
+        ),
+        LibraryLicense(
             name = "AndroidX WorkManager",
             artifact = "androidx.work:work-runtime-ktx",
             version = "2.12.0",

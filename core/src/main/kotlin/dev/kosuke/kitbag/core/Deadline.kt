@@ -234,6 +234,9 @@ data class DeadlineBook(
         return copy(deadlines = next)
     }
 
+    fun deadline(id: UUID): Deadline? =
+        deadlines.firstOrNull { it.id == id }
+
     fun removed(id: UUID): DeadlineBook =
         copy(deadlines = deadlines.filterNot { it.id == id })
 
