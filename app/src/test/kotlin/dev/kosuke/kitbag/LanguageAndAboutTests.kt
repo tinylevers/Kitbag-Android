@@ -1,0 +1,59 @@
+package dev.kosuke.kitbag
+
+import dev.kosuke.kitbag.core.LanguageChoice
+import dev.kosuke.kitbag.settings.LanguageStore
+import dev.kosuke.kitbag.settings.ThirdPartyLicenses
+import dev.kosuke.kitbag.support.InMemoryKeyValueStore
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+class LanguageAndAboutTests {
+
+    @Test
+    fun languageStorePersistsAndMapsLocaleTags() {
+        val storage = InMemoryKeyValueStore()
+        val appliedTags = mutableListOf<String>()
+        val store = LanguageStore(
+            storage = storage,
+            applyLocaleTag = { appliedTags.add(it) },
+        )
+
+        assertEquals(LanguageChoice.SYSTEM, store.choice.value)
+        assertEquals("", LanguageStore.localeTagFor(LanguageChoice.SYSTEM))
+        assertEquals("en", LanguageStore.localeTagFor(LanguageChoice.ENGLISH))
+        assertEquals("ja", LanguageStore.localeTagFor(LanguageChoice.JAPANESE))
+
+        store.setChoice(LanguageChoice.JAPANESE)
+        assertEquals(LanguageChoice.JAPANESE, store.choice.value)
+        assertEquals("ja", storage.getString(LanguageStore.KEY_LANGUAGE))
+        assertEquals(listOf("ja"), appliedTags)
+
+        store.setChoice(LanguageChoice.SYSTEM)
+        assertEquals(LanguageChoice.SYSTEM, store.choice.value)
+        assertEquals("system", storage.getString(LanguageStore.KEY_LANGUAGE))
+        assertEquals(listOf("ja", ""), appliedTags)
+
+        // Reload picks up restored value
+        storage.putString(LanguageStore.KEY_LANGUAGE, "en")
+        store.reload(apply = true)
+        assertEquals(LanguageChoice.ENGLISH, store.choice.value)
+        assertEquals(listOf("ja", "", "en"), appliedTags)
+    }
+
+    @Test
+    fun thirdPartyLicensesListsShippedLibrariesAndNoPlayServices() {
+        val libs = ThirdPartyLicenses.libraries
+        assertTrue(libs.isNotEmpty())
+        val artifacts = libs.map { it.artifact }
+        assertTrue(artifacts.any { it.contains("okhttp") })
+        assertTrue(artifacts.any { it.contains("pdfbox-android") })
+        assertTrue(artifacts.any { it.contains("work-runtime-ktx") })
+        assertTrue(artifacts.any { it.contains("documentfile") })
+        assertTrue(artifacts.any { it.contains("compose-bom") })
+        assertFalse(artifacts.any { it.contains("play-services", ignoreCase = true) })
+        assertFalse(artifacts.any { it.contains("firebase", ignoreCase = true) })
+        assertTrue(libs.all { it.name.isNotBlank() && it.version.isNotBlank() && it.license.isNotBlank() })
+    }
+}

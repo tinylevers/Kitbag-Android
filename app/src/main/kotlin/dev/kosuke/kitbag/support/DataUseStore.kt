@@ -350,6 +350,12 @@ class DataUseStore(
         persistUsage(next)
     }
 
+    @Synchronized
+    fun reload() {
+        _settings.value = loadSettings()
+        _usage.value = loadUsage()
+    }
+
     suspend fun fetch(url: String, source: DataSource): EphemeralHttpResponse {
         val conn = networkMonitor.currentConnection()
         val currentSettings = _settings.value

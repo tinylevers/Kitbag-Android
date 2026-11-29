@@ -75,6 +75,12 @@ class GradeScaleStore(
         storage.putString(KEY_CHOSEN, canonical)
     }
 
+    fun reload() {
+        _chosenId.value = loadChosenId()
+        _scales.value = loadScales()
+        adoptInUse()
+    }
+
     fun scale(id: String?): GradeScale =
         GradeScale.scale(id ?: _chosenId.value, _scales.value)
 

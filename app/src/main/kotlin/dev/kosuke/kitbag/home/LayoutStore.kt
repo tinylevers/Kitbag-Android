@@ -75,6 +75,13 @@ class LayoutStore(
         emitSections()
     }
 
+    fun reload() {
+        toolsLayout = loadLayout(KEY_TOOLS).sanitizedTools()
+        sectionsLayout = loadLayout(KEY_SECTIONS)
+        emitTools()
+        emitSections()
+    }
+
     private fun emitTools() {
         _orderedTools.value = resolveOrderedTools()
         _visibleTools.value = resolveVisibleTools()

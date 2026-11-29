@@ -15,6 +15,7 @@ interface KeyValueStore {
     fun getBoolean(key: String, defaultValue: Boolean = false): Boolean
     fun putBoolean(key: String, value: Boolean)
     fun remove(key: String)
+    fun allEntries(): Map<String, Any>
 }
 
 /**
@@ -55,6 +56,11 @@ class InMemoryKeyValueStore : KeyValueStore {
     override fun remove(key: String) {
         map.remove(key)
     }
+
+    override fun allEntries(): Map<String, Any> =
+        map.mapValues { (_, value) ->
+            if (value is Set<*>) value.toSet() else value
+        }
 }
 
 /**
@@ -63,8 +69,11 @@ class InMemoryKeyValueStore : KeyValueStore {
 class SharedPreferencesKeyValueStore(
     private val preferences: SharedPreferences,
 ) : KeyValueStore {
-    override fun getString(key: String): String? =
+    override fun getString(key: String): String? = try {
         preferences.getString(key, null)
+    } catch (_: ClassCastException) {
+        null
+    }
 
     override fun putString(key: String, value: String?) {
         preferences.edit {
@@ -76,8 +85,11 @@ class SharedPreferencesKeyValueStore(
         }
     }
 
-    override fun getStringSet(key: String): Set<String>? =
+    override fun getStringSet(key: String): Set<String>? = try {
         preferences.getStringSet(key, null)?.toSet()
+    } catch (_: ClassCastException) {
+        null
+    }
 
     override fun putStringSet(key: String, value: Set<String>?) {
         preferences.edit {
@@ -89,8 +101,11 @@ class SharedPreferencesKeyValueStore(
         }
     }
 
-    override fun getBoolean(key: String, defaultValue: Boolean): Boolean =
+    override fun getBoolean(key: String, defaultValue: Boolean): Boolean = try {
         preferences.getBoolean(key, defaultValue)
+    } catch (_: ClassCastException) {
+        defaultValue
+    }
 
     override fun putBoolean(key: String, value: Boolean) {
         preferences.edit {
@@ -103,4 +118,7 @@ class SharedPreferencesKeyValueStore(
             remove(key)
         }
     }
+
+    override fun allEntries(): Map<String, Any> =
+        preferences.all.filterValues { it != null }.mapValues { it.value!! }
 }

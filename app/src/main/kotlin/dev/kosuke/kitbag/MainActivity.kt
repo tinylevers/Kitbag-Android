@@ -1,6 +1,5 @@
 package dev.kosuke.kitbag
 
-import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.content.Intent
@@ -26,6 +25,13 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.kosuke.kitbag.backup.BackupFolderStore
+import dev.kosuke.kitbag.backup.BackupManager
+import dev.kosuke.kitbag.backup.DailyBackupRunner
+import dev.kosuke.kitbag.backup.IncomingBackupIntentState
+import dev.kosuke.kitbag.backup.InspectOutcome
+import dev.kosuke.kitbag.backup.SafBackupFolderGateway
+import dev.kosuke.kitbag.backup.inspectUriToTempFile
 import dev.kosuke.kitbag.calendar.DeadlineStore
 import dev.kosuke.kitbag.calendar.NotificationPreferencesStore
 import dev.kosuke.kitbag.calendar.ReminderReceiver
@@ -39,11 +45,13 @@ import dev.kosuke.kitbag.home.ModuleScreen
 import dev.kosuke.kitbag.home.SubscribedTodayItem
 import dev.kosuke.kitbag.home.TodayModel
 import dev.kosuke.kitbag.notes.NoteStore
+import dev.kosuke.kitbag.settings.LanguageStore
 import dev.kosuke.kitbag.support.AndroidKeystoreSecretStore
 import dev.kosuke.kitbag.support.AndroidNetworkMonitor
 import dev.kosuke.kitbag.support.DataUseStore
 import dev.kosuke.kitbag.support.SecretStore
 import dev.kosuke.kitbag.support.SharedPreferencesKeyValueStore
+import dev.kosuke.kitbag.support.findActivity
 import dev.kosuke.kitbag.theme.KitbagTheme
 import dev.kosuke.kitbag.theme.LocalKitbagColors
 import dev.kosuke.kitbag.theme.ThemeStore
@@ -56,6 +64,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.ZoneId
 import java.util.UUID
@@ -100,12 +109,21 @@ class KitbagViewModel(application: Application) : AndroidViewModel(application) 
         storage = keyValueStore,
         dataUse = dataUseStore,
     )
+    val languageStore: LanguageStore = LanguageStore(keyValueStore)
+    val backupManager: BackupManager = BackupManager.forContext(application, keyValueStore)
+    val backupFolderStore: BackupFolderStore = BackupFolderStore(keyValueStore)
 
     private val _currentRoute = MutableStateFlow<ModuleRoute?>(null)
     val currentRoute: StateFlow<ModuleRoute?> = _currentRoute.asStateFlow()
 
     private val _initialNoteId = MutableStateFlow<UUID?>(null)
     val initialNoteId: StateFlow<UUID?> = _initialNoteId.asStateFlow()
+
+    private val _incomingBackup = MutableStateFlow<IncomingBackupIntentState?>(null)
+    val incomingBackup: StateFlow<IncomingBackupIntentState?> = _incomingBackup.asStateFlow()
+
+    private val _openBackupToken = MutableStateFlow(0)
+    val openBackupToken: StateFlow<Int> = _openBackupToken.asStateFlow()
 
     private val _now = MutableStateFlow(Instant.now())
     val now: StateFlow<Instant> = _now.asStateFlow()
@@ -152,11 +170,15 @@ class KitbagViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun reloadFromBackground() {
+    fun reloadFromBackground(runDailyBackupAfter: Boolean = false) {
         viewModelScope.launch(Dispatchers.IO) {
             reminderScheduler.reload()
             deadlineStore.reload()
             notificationPreferencesStore.reload()
+            backupFolderStore.reload()
+            if (runDailyBackupAfter) {
+                runDailyBackupIfDueLocked()
+            }
         }
     }
 
@@ -164,6 +186,75 @@ class KitbagViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch(Dispatchers.IO) {
             noteStore.saveNow()
         }
+    }
+
+    suspend fun reloadAllAfterRestore() {
+        withContext(Dispatchers.IO) {
+            themeStore.reload()
+            layoutStore.reload()
+            timetableStore.reload()
+            gradeScaleStore.reload()
+            deadlineStore.reload()
+            notificationPreferencesStore.reload()
+            noteStore.reload()
+            weatherStore.reload()
+            dataUseStore.reload()
+        }
+        languageStore.reload(apply = true)
+        syncReminders()
+    }
+
+    fun handleIncomingIntent(intent: Intent?) {
+        if (intent == null) return
+        if (intent.getBooleanExtra(ReminderReceiver.EXTRA_OPEN_CALENDAR, false)) {
+            intent.removeExtra(ReminderReceiver.EXTRA_OPEN_CALENDAR)
+            openModule(ModuleRoute.Calendar)
+            return
+        }
+        if (intent.action == Intent.ACTION_VIEW) {
+            val uri = intent.data ?: return
+            intent.data = null
+            viewModelScope.launch {
+                val outcome = withContext(Dispatchers.IO) {
+                    inspectUriToTempFile(getApplication(), backupManager, uri)
+                }
+                (_incomingBackup.value as? IncomingBackupIntentState.Ready)?.pending?.file?.let { prev ->
+                    runCatching { prev.delete() }
+                }
+                _incomingBackup.value = when (outcome) {
+                    is InspectOutcome.Success -> IncomingBackupIntentState.Ready(outcome.pending)
+                    is InspectOutcome.Error -> IncomingBackupIntentState.Failed(outcome.failure)
+                }
+                _openBackupToken.value += 1
+                _currentRoute.value = ModuleRoute.Settings
+            }
+        }
+    }
+
+    fun consumeIncomingBackup(deleteFile: Boolean = true) {
+        val current = _incomingBackup.value
+        _incomingBackup.value = null
+        if (deleteFile && current is IncomingBackupIntentState.Ready) {
+            runCatching { current.pending.file.delete() }
+        }
+    }
+
+    fun runDailyBackupIfDue() {
+        viewModelScope.launch(Dispatchers.IO) {
+            backupFolderStore.reload()
+            runDailyBackupIfDueLocked()
+        }
+    }
+
+    private fun runDailyBackupIfDueLocked() {
+        val folderUri = backupFolderStore.state.value.folderUri
+        if (folderUri.isNullOrBlank() || !backupFolderStore.isDue()) return
+        val runner = DailyBackupRunner(
+            backupManager = backupManager,
+            folderStore = backupFolderStore,
+            gatewayProvider = { uri -> SafBackupFolderGateway.fromUriString(getApplication(), uri) },
+        )
+        runner.runIfDue(force = false)
     }
 
     fun openModule(route: ModuleRoute) {
@@ -198,6 +289,9 @@ class KitbagViewModel(application: Application) : AndroidViewModel(application) 
 
     override fun onCleared() {
         super.onCleared()
+        (_incomingBackup.value as? IncomingBackupIntentState.Ready)?.pending?.file?.let { file ->
+            runCatching { file.delete() }
+        }
         noteStore.close()
         networkMonitor.unregister()
     }
@@ -223,11 +317,14 @@ class MainActivity : AppCompatActivity() {
             val noteBook by vm.noteStore.book.collectAsState()
             val forecast by vm.weatherStore.forecast.collectAsState()
             val initialNoteId by vm.initialNoteId.collectAsState()
+            val incomingBackup by vm.incomingBackup.collectAsState()
+            val openBackupToken by vm.openBackupToken.collectAsState()
 
             LaunchedEffect(Unit) {
-                if (intent?.getBooleanExtra(ReminderReceiver.EXTRA_OPEN_CALENDAR, false) == true) {
-                    vm.openModule(ModuleRoute.Calendar)
+                if (vm.languageStore.syncFromAppliedLocales()) {
+                    vm.syncReminders()
                 }
+                vm.handleIncomingIntent(intent)
                 vm.refreshStaleSubscriptions()
                 vm.refreshWeatherIfNeeded(force = false)
                 while (true) {
@@ -241,7 +338,10 @@ class MainActivity : AppCompatActivity() {
                     when (event) {
                         Lifecycle.Event.ON_RESUME -> {
                             vm.refreshClock()
-                            vm.reloadFromBackground()
+                            if (vm.languageStore.syncFromAppliedLocales()) {
+                                vm.syncReminders()
+                            }
+                            vm.reloadFromBackground(runDailyBackupAfter = true)
                             vm.refreshWeatherIfNeeded(force = false)
                         }
                         Lifecycle.Event.ON_STOP -> {
@@ -263,7 +363,7 @@ class MainActivity : AppCompatActivity() {
                 val view = LocalView.current
                 if (!view.isInEditMode) {
                     SideEffect {
-                        val window = (view.context as? Activity)?.window ?: return@SideEffect
+                        val window = view.context.findActivity()?.window ?: return@SideEffect
                         val controller = WindowCompat.getInsetsController(window, view)
                         controller.isAppearanceLightStatusBars = !colors.isDark
                         controller.isAppearanceLightNavigationBars = !colors.isDark
@@ -324,6 +424,13 @@ class MainActivity : AppCompatActivity() {
                             weatherStore = vm.weatherStore,
                             initialNoteId = initialNoteId,
                             onConsumeInitialNote = vm::consumeInitialNote,
+                            languageStore = vm.languageStore,
+                            backupManager = vm.backupManager,
+                            backupFolderStore = vm.backupFolderStore,
+                            onRestored = vm::reloadAllAfterRestore,
+                            incomingBackup = incomingBackup,
+                            onConsumeIncomingBackup = vm::consumeIncomingBackup,
+                            openBackupToken = openBackupToken,
                         )
                     }
                 }
@@ -334,5 +441,7 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        val vm = androidx.lifecycle.ViewModelProvider(this)[KitbagViewModel::class.java]
+        vm.handleIncomingIntent(intent)
     }
 }

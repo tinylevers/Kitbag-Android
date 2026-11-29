@@ -154,6 +154,18 @@ class WeatherStore(
         _searchFailed.value = false
     }
 
+    fun reload() {
+        synchronized(stateLock) {
+            refreshGeneration.incrementAndGet()
+            val nextPlace = loadPlace()
+            _place.value = nextPlace
+            _forecast.value = loadCachedForecast(nextPlace)
+            _unitPreference.value = loadUnitPreference()
+            _blocked.value = null
+            _phase.value = Phase.IDLE
+        }
+    }
+
     suspend fun refresh(force: Boolean = false) {
         val (targetPlace, generation) = synchronized(stateLock) {
             val currentPlace = _place.value ?: return

@@ -1,6 +1,5 @@
 package dev.kosuke.kitbag.notes
 
-import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -20,10 +19,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -32,6 +33,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -67,10 +69,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -87,11 +91,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.kosuke.kitbag.R
 import dev.kosuke.kitbag.core.Course
+import dev.kosuke.kitbag.core.LayoutWidth
 import dev.kosuke.kitbag.core.LocalDate
 import dev.kosuke.kitbag.core.Note
 import dev.kosuke.kitbag.core.NoteAttachment
+import dev.kosuke.kitbag.core.NoteBook
 import dev.kosuke.kitbag.home.ModuleTopBar
 import dev.kosuke.kitbag.support.ShareHelper
+import dev.kosuke.kitbag.support.findActivity
 import dev.kosuke.kitbag.theme.LocalKitbagColors
 import dev.kosuke.kitbag.theme.SectionHeading
 import dev.kosuke.kitbag.theme.ThemedCard
@@ -142,26 +149,25 @@ fun NotesScreen(
         }
     }
 
-    BackHandler(enabled = openNoteId != null) {
-        openNoteIdRaw = null
-    }
-
     val courses = remember(library) {
         library.ordered.flatMap { it.courses }.distinctBy { it.id }
     }
     val coursesById = remember(courses) { courses.associateBy { it.id } }
+    val latestCourses by rememberUpdatedState(courses)
+    val latestCoursesById by rememberUpdatedState(coursesById)
 
-    val activeOpenId = openNoteId
-    if (activeOpenId != null) {
-        NoteEditorView(
-            noteId = activeOpenId,
-            noteStore = noteStore,
-            courses = courses,
-            coursesById = coursesById,
-            onBack = { openNoteIdRaw = null },
-            modifier = modifier,
-        )
-        return
+    val editorContent = remember(noteStore) {
+        movableContentOf { noteId: UUID, showBack: Boolean ->
+            NoteEditorView(
+                noteId = noteId,
+                noteStore = noteStore,
+                courses = latestCourses,
+                coursesById = latestCoursesById,
+                onBack = { openNoteIdRaw = null },
+                showBackButton = showBack,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
     }
 
     val visibleNotes = remember(book, searchQuery) {
@@ -171,7 +177,148 @@ fun NotesScreen(
     val otherNotes = remember(visibleNotes) { visibleNotes.filterNot { it.isPinned } }
     val allNonEmpty = remember(book) { book.notes.any { !it.isEmpty } }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val layoutWidth = LayoutWidth.fromWidth(maxWidth.value.toDouble())
+        val activeOpenId = openNoteId
+
+        BackHandler(enabled = !layoutWidth.hasTwoPanes && activeOpenId != null) {
+            openNoteIdRaw = null
+        }
+
+        if (layoutWidth.hasTwoPanes) {
+            Row(modifier = Modifier.fillMaxSize()) {
+                NotesListPane(
+                    searchQuery = searchQuery,
+                    onSearchQueryChange = { searchQuery = it },
+                    unreadableNotice = unreadableNotice,
+                    saveFailedNotice = saveFailedNotice,
+                    onDismissNotices = noteStore::dismissNotices,
+                    allNonEmpty = allNonEmpty,
+                    visibleNotes = visibleNotes,
+                    pinnedNotes = pinnedNotes,
+                    otherNotes = otherNotes,
+                    coursesById = coursesById,
+                    zone = zone,
+                    now = now,
+                    selectedNoteId = activeOpenId,
+                    onSelectNote = { id -> openNoteIdRaw = id.toString() },
+                    onCreateNote = {
+                        val created = noteStore.create()
+                        openNoteIdRaw = created.id.toString()
+                    },
+                    modifier = Modifier
+                        .weight(0.85f)
+                        .fillMaxHeight(),
+                )
+                Box(
+                    modifier = Modifier
+                        .width(1.dp)
+                        .fillMaxHeight()
+                        .background(colors.rule),
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(1.15f)
+                        .fillMaxHeight(),
+                ) {
+                    if (activeOpenId != null) {
+                        editorContent(activeOpenId, false)
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(24.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            ThemedCard(
+                                modifier = Modifier.widthIn(max = 380.dp),
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 18.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .clip(CircleShape)
+                                            .background(colors.accentSoft),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Description,
+                                            contentDescription = null,
+                                            tint = colors.accent,
+                                        )
+                                    }
+                                    Text(
+                                        text = stringResource(R.string.notes_empty_title),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = colors.ink,
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.notes_empty_hint),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = colors.inkSecondary,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else if (activeOpenId != null) {
+            editorContent(activeOpenId, true)
+        } else {
+            NotesListPane(
+                searchQuery = searchQuery,
+                onSearchQueryChange = { searchQuery = it },
+                unreadableNotice = unreadableNotice,
+                saveFailedNotice = saveFailedNotice,
+                onDismissNotices = noteStore::dismissNotices,
+                allNonEmpty = allNonEmpty,
+                visibleNotes = visibleNotes,
+                pinnedNotes = pinnedNotes,
+                otherNotes = otherNotes,
+                coursesById = coursesById,
+                zone = zone,
+                now = now,
+                selectedNoteId = null,
+                onSelectNote = { id -> openNoteIdRaw = id.toString() },
+                onCreateNote = {
+                    val created = noteStore.create()
+                    openNoteIdRaw = created.id.toString()
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun NotesListPane(
+    searchQuery: String,
+    onSearchQueryChange: (String) -> Unit,
+    unreadableNotice: Boolean,
+    saveFailedNotice: Boolean,
+    onDismissNotices: () -> Unit,
+    allNonEmpty: Boolean,
+    visibleNotes: List<Note>,
+    pinnedNotes: List<Note>,
+    otherNotes: List<Note>,
+    coursesById: Map<UUID, Course>,
+    zone: ZoneId,
+    now: Instant,
+    selectedNoteId: UUID?,
+    onSelectNote: (UUID) -> Unit,
+    onCreateNote: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalKitbagColors.current
+    Box(modifier = modifier) {
         Column(modifier = Modifier.fillMaxSize()) {
             ModuleTopBar(title = stringResource(R.string.module_notes))
 
@@ -192,7 +339,7 @@ fun NotesScreen(
                         NoteNoticeBanner(
                             unreadable = unreadableNotice,
                             saveFailed = saveFailedNotice,
-                            onDismiss = noteStore::dismissNotices,
+                            onDismiss = onDismissNotices,
                         )
                     }
                 }
@@ -200,7 +347,7 @@ fun NotesScreen(
                 item(key = "search") {
                     OutlinedTextField(
                         value = searchQuery,
-                        onValueChange = { searchQuery = it },
+                        onValueChange = onSearchQueryChange,
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                         placeholder = {
@@ -215,7 +362,7 @@ fun NotesScreen(
                         },
                         trailingIcon = if (searchQuery.isNotEmpty()) {
                             {
-                                IconButton(onClick = { searchQuery = "" }) {
+                                IconButton(onClick = { onSearchQueryChange("") }) {
                                     Icon(
                                         imageVector = Icons.Rounded.Close,
                                         contentDescription = stringResource(R.string.action_dismiss),
@@ -301,7 +448,8 @@ fun NotesScreen(
                                 course = note.courseID?.let { coursesById[it] },
                                 zone = zone,
                                 now = now,
-                                onClick = { openNoteIdRaw = note.id.toString() },
+                                isSelected = note.id == selectedNoteId,
+                                onClick = { onSelectNote(note.id) },
                             )
                         }
                     }
@@ -315,7 +463,8 @@ fun NotesScreen(
                                 course = note.courseID?.let { coursesById[it] },
                                 zone = zone,
                                 now = now,
-                                onClick = { openNoteIdRaw = note.id.toString() },
+                                isSelected = note.id == selectedNoteId,
+                                onClick = { onSelectNote(note.id) },
                             )
                         }
                     }
@@ -324,10 +473,7 @@ fun NotesScreen(
         }
 
         FloatingActionButton(
-            onClick = {
-                val created = noteStore.create()
-                openNoteIdRaw = created.id.toString()
-            },
+            onClick = onCreateNote,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(end = 20.dp, bottom = 20.dp),
@@ -383,6 +529,7 @@ private fun NoteRow(
     course: Course?,
     zone: ZoneId,
     now: Instant,
+    isSelected: Boolean = false,
     onClick: () -> Unit,
 ) {
     val colors = LocalKitbagColors.current
@@ -402,6 +549,7 @@ private fun NoteRow(
 
     ThemedCard(
         modifier = Modifier.fillMaxWidth(),
+        containerColor = if (isSelected) colors.accentSoft else null,
         onClick = onClick,
     ) {
         Row(
@@ -520,6 +668,7 @@ fun NoteEditorView(
     coursesById: Map<UUID, Course>,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    showBackButton: Boolean = true,
 ) {
     val context = LocalContext.current
     val colors = LocalKitbagColors.current
@@ -533,7 +682,7 @@ fun NoteEditorView(
     var confirmDelete by remember { mutableStateOf(false) }
     var attachFailed by remember { mutableStateOf(false) }
 
-    val activity = context as? Activity
+    val activity = remember(context) { context.findActivity() }
     DisposableEffect(noteId) {
         onDispose {
             if (activity?.isChangingConfigurations == true) {
@@ -601,7 +750,12 @@ fun NoteEditorView(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(start = 8.dp, end = 66.dp, top = 8.dp, bottom = 6.dp),
+                .padding(
+                    start = if (showBackButton) 8.dp else 16.dp,
+                    end = 66.dp,
+                    top = 8.dp,
+                    bottom = 6.dp,
+                ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -609,15 +763,17 @@ fun NoteEditorView(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.weight(1f),
             ) {
-                IconButton(
-                    onClick = onBack,
-                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = stringResource(R.string.nav_back),
-                        tint = colors.ink,
-                    )
+                if (showBackButton) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = stringResource(R.string.nav_back),
+                            tint = colors.ink,
+                        )
+                    }
                 }
 
                 Box {

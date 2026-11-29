@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.07421875"
+        android:scaleY="0.07421875"
+        android:translateX="16"
+        android:translateY="16">
+        <!-- Mortarboard cap base -->
+        <path
+            android:fillColor="#A6FFFFFF"
+            android:pathData="M296,500L296,650Q512,790 728,650L728,500Z" />
+        <!-- Diamond top board -->
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M512,236L906,424L512,612L118,424Z" />
+        <!-- Tassel cord -->
+        <path
+            android:pathData="M512,424L800,470L800,640"
+            android:strokeColor="#D9FFFFFF"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="16" />
+        <!-- Center button -->
+        <path
+            android:fillColor="#D9FFFFFF"
+            android:pathData="M512,396A28,28 0 1,0 512,452A28,28 0 1,0 512,396Z" />
+        <!-- Tassel knot -->
+        <path
+            android:fillColor="#D9FFFFFF"
+            android:pathData="M788,628H812A12,12 0 0,1 824,640V686A12,12 0 0,1 812,698H788A12,12 0 0,1 776,686V640A12,12 0 0,1 788,628Z" />
+        <!-- Tassel fringe -->
+        <path
+            android:pathData="M784,690L779.2,750M792,690L789.6,750M800,690L800,750M808,690L810.4,750M816,690L820.8,750"
+            android:strokeColor="#D9FFFFFF"
+            android:strokeLineCap="round"
+            android:strokeWidth="8" />
+    </group>
+</vector>

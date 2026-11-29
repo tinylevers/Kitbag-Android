@@ -8,8 +8,10 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import dev.kosuke.kitbag.R
@@ -122,30 +124,53 @@ object DefaultReminderStringProvider : ReminderStringProvider {
 
 class ContextReminderStringProvider(
     private val context: Context,
+    private val prefsName: String = "kitbag_preferences",
 ) : ReminderStringProvider {
     private val appContext = context.applicationContext
 
-    override fun deadlineKindLabel(kind: DeadlineKind): String = when (kind) {
-        DeadlineKind.ASSIGNMENT -> appContext.getString(R.string.deadline_kind_assignment)
-        DeadlineKind.EXAM -> appContext.getString(R.string.deadline_kind_exam)
-        DeadlineKind.QUIZ -> appContext.getString(R.string.deadline_kind_quiz)
-        DeadlineKind.PROJECT -> appContext.getString(R.string.deadline_kind_project)
-        DeadlineKind.OTHER -> appContext.getString(R.string.deadline_kind_other)
+    private fun localizedContext(): Context {
+        val storedRaw = runCatching {
+            appContext.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
+                .getString("kitbag.language", null)
+        }.getOrNull()
+        val tag = when (storedRaw) {
+            "en", "ja" -> storedRaw
+            "system" -> null
+            else -> runCatching {
+                val locales = AppCompatDelegate.getApplicationLocales()
+                if (!locales.isEmpty) locales[0]?.toLanguageTag() else null
+            }.getOrNull()
+        } ?: return appContext
+        val config = Configuration(appContext.resources.configuration).apply {
+            setLocale(Locale.forLanguageTag(tag))
+        }
+        return appContext.createConfigurationContext(config)
+    }
+
+    override fun deadlineKindLabel(kind: DeadlineKind): String {
+        val ctx = localizedContext()
+        return when (kind) {
+            DeadlineKind.ASSIGNMENT -> ctx.getString(R.string.deadline_kind_assignment)
+            DeadlineKind.EXAM -> ctx.getString(R.string.deadline_kind_exam)
+            DeadlineKind.QUIZ -> ctx.getString(R.string.deadline_kind_quiz)
+            DeadlineKind.PROJECT -> ctx.getString(R.string.deadline_kind_project)
+            DeadlineKind.OTHER -> ctx.getString(R.string.deadline_kind_other)
+        }
     }
 
     override fun dueBody(dateText: String, timeText: String?): String {
         val whenText = if (timeText != null) "$dateText · $timeText" else dateText
-        return appContext.getString(R.string.notification_due_fmt, whenText)
+        return localizedContext().getString(R.string.notification_due_fmt, whenText)
     }
 
     override fun followUpTitle(title: String): String =
-        appContext.getString(R.string.notification_followup_title_fmt, title)
+        localizedContext().getString(R.string.notification_followup_title_fmt, title)
 
     override fun followUpBody(dueText: String): String =
-        appContext.getString(R.string.notification_followup_body_fmt, dueText)
+        localizedContext().getString(R.string.notification_followup_body_fmt, dueText)
 
     override fun classTitle(courseLabel: String, leadMinutes: Int): String =
-        appContext.getString(R.string.notification_class_title_fmt, courseLabel, leadMinutes)
+        localizedContext().getString(R.string.notification_class_title_fmt, courseLabel, leadMinutes)
 }
 
 /**

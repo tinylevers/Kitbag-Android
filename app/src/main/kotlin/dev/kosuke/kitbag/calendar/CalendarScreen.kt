@@ -8,12 +8,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -70,6 +73,8 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -80,6 +85,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -100,6 +106,7 @@ import dev.kosuke.kitbag.core.FetchBlock
 import dev.kosuke.kitbag.core.ICalendar
 import dev.kosuke.kitbag.core.ICSWriter
 import dev.kosuke.kitbag.core.InstantInterval
+import dev.kosuke.kitbag.core.LayoutWidth
 import dev.kosuke.kitbag.core.LocalDate
 import dev.kosuke.kitbag.core.MonthGrid
 import dev.kosuke.kitbag.core.NotificationPreferences
@@ -131,6 +138,11 @@ import java.time.format.TextStyle
 import java.time.temporal.WeekFields
 import java.util.Locale
 import java.util.UUID
+
+private val LocalDateSaver: Saver<LocalDate, String> = Saver(
+    save = { it.text },
+    restore = { LocalDate.parse(it) },
+)
 
 private enum class CalendarMode {
     MONTH,
@@ -179,10 +191,12 @@ fun CalendarScreen(
         Weekday.from(WeekFields.of(Locale.getDefault()).firstDayOfWeek)
     }
 
-    var mode by remember { mutableStateOf(CalendarMode.MONTH) }
-    var displayedMonth by remember { mutableStateOf(LocalDate(today.year, today.month, 1)) }
-    var selectedDay by remember { mutableStateOf(today) }
-    var doneExpanded by remember { mutableStateOf(false) }
+    var mode by rememberSaveable { mutableStateOf(CalendarMode.MONTH) }
+    var displayedMonth by rememberSaveable(stateSaver = LocalDateSaver) {
+        mutableStateOf(LocalDate(today.year, today.month, 1))
+    }
+    var selectedDay by rememberSaveable(stateSaver = LocalDateSaver) { mutableStateOf(today) }
+    var doneExpanded by rememberSaveable { mutableStateOf(false) }
 
     var showMenu by remember { mutableStateOf(false) }
     var editingDeadline by remember { mutableStateOf<Pair<Deadline?, LocalDate>?>(null) }
@@ -429,80 +443,169 @@ fun CalendarScreen(
                 )
             }
 
-            Column(
+            BoxWithConstraints(
                 modifier = Modifier
                     .weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                    .fillMaxWidth(),
             ) {
-                if (setAsideNotice) {
-                    NoticeCard(
-                        text = stringResource(R.string.calendar_unreadable_notice),
-                        onDismiss = { deadlineStore.dismissNotices() },
-                    )
-                }
-                if (saveFailedNotice) {
-                    NoticeCard(
-                        text = stringResource(R.string.calendar_save_failed_notice),
-                        onDismiss = { deadlineStore.dismissNotices() },
-                    )
-                }
+                val layoutWidth = LayoutWidth.fromWidth(maxWidth.value.toDouble())
+                if (layoutWidth.hasTwoPanes && mode == CalendarMode.MONTH) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 24.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(20.dp),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            if (setAsideNotice) {
+                                NoticeCard(
+                                    text = stringResource(R.string.calendar_unreadable_notice),
+                                    onDismiss = { deadlineStore.dismissNotices() },
+                                )
+                            }
+                            if (saveFailedNotice) {
+                                NoticeCard(
+                                    text = stringResource(R.string.calendar_save_failed_notice),
+                                    onDismiss = { deadlineStore.dismissNotices() },
+                                )
+                            }
+                            MonthCalendarCard(
+                                grid = grid,
+                                today = today,
+                                selectedDay = selectedDay,
+                                firstWeekday = firstWeekday,
+                                book = book,
+                                subscriptionCounts = subscriptionCounts,
+                                zone = zone,
+                                onPrevMonth = {
+                                    val prev = grid.shifted(-1, firstWeekday)
+                                    displayedMonth = prev.month
+                                },
+                                onNextMonth = {
+                                    val next = grid.shifted(1, firstWeekday)
+                                    displayedMonth = next.month
+                                },
+                                onSelectDay = { day ->
+                                    selectedDay = day
+                                    if (!grid.contains(day)) {
+                                        displayedMonth = LocalDate(day.year, day.month, 1)
+                                    }
+                                },
+                            )
+                            Spacer(modifier = Modifier.height(76.dp))
+                        }
 
-                when (mode) {
-                    CalendarMode.MONTH -> {
-                        MonthCalendarCard(
-                            grid = grid,
-                            today = today,
-                            selectedDay = selectedDay,
-                            firstWeekday = firstWeekday,
-                            book = book,
-                            subscriptionCounts = subscriptionCounts,
-                            zone = zone,
-                            onPrevMonth = {
-                                val prev = grid.shifted(-1, firstWeekday)
-                                displayedMonth = prev.month
-                            },
-                            onNextMonth = {
-                                val next = grid.shifted(1, firstWeekday)
-                                displayedMonth = next.month
-                            },
-                            onSelectDay = { day ->
-                                selectedDay = day
-                                if (!grid.contains(day)) {
-                                    displayedMonth = LocalDate(day.year, day.month, 1)
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            DayAgendaSection(
+                                selectedDay = selectedDay,
+                                library = library,
+                                activeTerm = activeTerm,
+                                book = book,
+                                coursesById = coursesById,
+                                subscribedEvents = daySubscribedEvents,
+                                zone = zone,
+                                onToggleDone = { d -> deadlineStore.setDone(d.id, !d.isDone) },
+                                onEditDeadline = { d -> editingDeadline = d to d.date },
+                            )
+                            Spacer(modifier = Modifier.height(76.dp))
+                        }
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState()),
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .widthIn(max = 720.dp)
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            if (setAsideNotice) {
+                                NoticeCard(
+                                    text = stringResource(R.string.calendar_unreadable_notice),
+                                    onDismiss = { deadlineStore.dismissNotices() },
+                                )
+                            }
+                            if (saveFailedNotice) {
+                                NoticeCard(
+                                    text = stringResource(R.string.calendar_save_failed_notice),
+                                    onDismiss = { deadlineStore.dismissNotices() },
+                                )
+                            }
+
+                            when (mode) {
+                                CalendarMode.MONTH -> {
+                                    MonthCalendarCard(
+                                        grid = grid,
+                                        today = today,
+                                        selectedDay = selectedDay,
+                                        firstWeekday = firstWeekday,
+                                        book = book,
+                                        subscriptionCounts = subscriptionCounts,
+                                        zone = zone,
+                                        onPrevMonth = {
+                                            val prev = grid.shifted(-1, firstWeekday)
+                                            displayedMonth = prev.month
+                                        },
+                                        onNextMonth = {
+                                            val next = grid.shifted(1, firstWeekday)
+                                            displayedMonth = next.month
+                                        },
+                                        onSelectDay = { day ->
+                                            selectedDay = day
+                                            if (!grid.contains(day)) {
+                                                displayedMonth = LocalDate(day.year, day.month, 1)
+                                            }
+                                        },
+                                    )
+
+                                    DayAgendaSection(
+                                        selectedDay = selectedDay,
+                                        library = library,
+                                        activeTerm = activeTerm,
+                                        book = book,
+                                        coursesById = coursesById,
+                                        subscribedEvents = daySubscribedEvents,
+                                        zone = zone,
+                                        onToggleDone = { d -> deadlineStore.setDone(d.id, !d.isDone) },
+                                        onEditDeadline = { d -> editingDeadline = d to d.date },
+                                    )
                                 }
-                            },
-                        )
 
-                        DayAgendaSection(
-                            selectedDay = selectedDay,
-                            library = library,
-                            activeTerm = activeTerm,
-                            book = book,
-                            coursesById = coursesById,
-                            subscribedEvents = daySubscribedEvents,
-                            zone = zone,
-                            onToggleDone = { d -> deadlineStore.setDone(d.id, !d.isDone) },
-                            onEditDeadline = { d -> editingDeadline = d to d.date },
-                        )
-                    }
+                                CalendarMode.UPCOMING -> {
+                                    UpcomingDeadlinesSection(
+                                        book = book,
+                                        coursesById = coursesById,
+                                        now = now,
+                                        zone = zone,
+                                        doneExpanded = doneExpanded,
+                                        onToggleDoneSection = { doneExpanded = !doneExpanded },
+                                        onToggleDone = { d -> deadlineStore.setDone(d.id, !d.isDone) },
+                                        onEditDeadline = { d -> editingDeadline = d to d.date },
+                                    )
+                                }
+                            }
 
-                    CalendarMode.UPCOMING -> {
-                        UpcomingDeadlinesSection(
-                            book = book,
-                            coursesById = coursesById,
-                            now = now,
-                            zone = zone,
-                            doneExpanded = doneExpanded,
-                            onToggleDoneSection = { doneExpanded = !doneExpanded },
-                            onToggleDone = { d -> deadlineStore.setDone(d.id, !d.isDone) },
-                            onEditDeadline = { d -> editingDeadline = d to d.date },
-                        )
+                            Spacer(modifier = Modifier.height(76.dp))
+                        }
                     }
                 }
-
-                Spacer(modifier = Modifier.height(76.dp))
             }
         }
 
@@ -602,7 +705,9 @@ private fun CalendarModeButton(
     val colors = LocalKitbagColors.current
     Surface(
         onClick = onClick,
-        modifier = modifier.sizeIn(minHeight = 42.dp),
+        modifier = modifier
+            .sizeIn(minHeight = 42.dp)
+            .semantics { this.selected = selected },
         shape = RoundedCornerShape(10.dp),
         color = if (selected) colors.accent else colors.surfaceElevated,
         contentColor = if (selected) colors.onAccent else colors.ink,
@@ -737,7 +842,10 @@ private fun MonthCalendarCard(
                                     },
                                 )
                                 .clickable { onSelectDay(day) }
-                                .semantics { contentDescription = dayCd }
+                                .semantics {
+                                    contentDescription = dayCd
+                                    this.selected = isSelected
+                                }
                                 .padding(vertical = 4.dp),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -1154,7 +1262,7 @@ private fun DeadlineRow(
     ) {
         IconButton(
             onClick = onToggleDone,
-            modifier = Modifier.size(36.dp),
+            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
         ) {
             Icon(
                 imageVector = if (deadline.isDone) {

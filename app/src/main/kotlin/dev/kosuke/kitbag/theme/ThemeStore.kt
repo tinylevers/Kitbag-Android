@@ -41,6 +41,12 @@ class ThemeStore(
         storage.putString(KEY_STYLE, id.rawValue)
     }
 
+    fun reload() {
+        _themeId.value = storage.getString(KEY_THEME)?.let(ThemeId::fromRawValue) ?: ThemeId.IVORY
+        _appearance.value = storage.getString(KEY_APPEARANCE)?.let(AppearanceMode::fromRawValue) ?: AppearanceMode.SYSTEM
+        _styleId.value = storage.getString(KEY_STYLE)?.let(StyleId::fromRawValue) ?: StyleId.CLASSIC
+    }
+
     fun resolveDarkTheme(systemIsDark: Boolean): Boolean {
         val spec = KitbagThemeSpec.of(_themeId.value)
         if (spec.forcedDark != null) {

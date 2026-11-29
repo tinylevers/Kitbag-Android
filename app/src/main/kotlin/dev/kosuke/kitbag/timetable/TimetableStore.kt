@@ -77,6 +77,11 @@ class TimetableStore(
         _lastSaveFailed.value = false
     }
 
+    fun reload() {
+        _library.value = TimetableLibrary()
+        loadInitial()
+    }
+
     fun orderedTerms(): List<Timetable> = _library.value.ordered
 
     fun activeTerm(at: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault()): Timetable? =

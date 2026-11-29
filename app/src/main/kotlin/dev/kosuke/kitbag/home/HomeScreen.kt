@@ -5,10 +5,12 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import androidx.core.net.toUri
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,8 +29,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -36,9 +41,11 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DataUsage
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.HorizontalDivider
@@ -50,22 +57,33 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.kosuke.kitbag.R
+import dev.kosuke.kitbag.backup.BackupFolderStore
+import dev.kosuke.kitbag.backup.BackupManager
+import dev.kosuke.kitbag.backup.BackupScreen
+import dev.kosuke.kitbag.backup.IncomingBackupIntentState
 import dev.kosuke.kitbag.calendar.CalendarScreen
 import dev.kosuke.kitbag.calendar.DeadlineStore
 import dev.kosuke.kitbag.calendar.NotificationPreferencesStore
@@ -73,11 +91,15 @@ import dev.kosuke.kitbag.calendar.ReminderScheduler
 import dev.kosuke.kitbag.calendar.SubscriptionStore
 import dev.kosuke.kitbag.core.AuthorApp
 import dev.kosuke.kitbag.core.GPA
+import dev.kosuke.kitbag.core.LanguageChoice
+import dev.kosuke.kitbag.core.LayoutWidth
 import dev.kosuke.kitbag.gpa.GpaScreen
 import dev.kosuke.kitbag.gpa.GradeScaleStore
 import dev.kosuke.kitbag.notes.NoteStore
 import dev.kosuke.kitbag.notes.NotesScreen
+import dev.kosuke.kitbag.settings.AboutScreen
 import dev.kosuke.kitbag.settings.DataUseScreen
+import dev.kosuke.kitbag.settings.LanguageStore
 import dev.kosuke.kitbag.settings.RemindersSettingsScreen
 import dev.kosuke.kitbag.support.DataUseStore
 import dev.kosuke.kitbag.theme.AppearanceMode
@@ -165,31 +187,83 @@ fun HomeScreen(
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)),
         ) {
             TodayHeader(model = todayModel)
-            Column(
+            BoxWithConstraints(
                 modifier = Modifier
                     .weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp),
+                    .fillMaxWidth(),
             ) {
-                TodayBody(
-                    model = todayModel,
-                    visibleSections = visibleSections,
-                    onOpenModule = onOpenModule,
-                    weatherFormat = weatherFormat,
-                    onOpenNote = onOpenNote,
-                )
-                ToolsView(
-                    tools = visibleTools,
-                    activeTermTitle = activeTermTitle,
-                    cumulativeGpaText = cumulativeGpaText,
-                    onSelectTool = { onOpenModule(ModuleRoute.fromModuleId(it)) },
-                    openDeadlineCount = openDeadlineCount,
-                    noteCount = noteCount,
-                    weatherSubtitle = weatherSubtitle,
-                )
-                AuthorAppsRow()
-                Spacer(modifier = Modifier.height(12.dp))
+                val layoutWidth = LayoutWidth.fromWidth(maxWidth.value.toDouble())
+                if (layoutWidth.hasTwoPanes) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 24.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(20.dp),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1.15f)
+                                .fillMaxHeight()
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(20.dp),
+                        ) {
+                            TodayBody(
+                                model = todayModel,
+                                visibleSections = visibleSections,
+                                onOpenModule = onOpenModule,
+                                weatherFormat = weatherFormat,
+                                onOpenNote = onOpenNote,
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                        }
+                        Column(
+                            modifier = Modifier
+                                .weight(0.85f)
+                                .fillMaxHeight()
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(20.dp),
+                        ) {
+                            ToolsView(
+                                tools = visibleTools,
+                                activeTermTitle = activeTermTitle,
+                                cumulativeGpaText = cumulativeGpaText,
+                                onSelectTool = { onOpenModule(ModuleRoute.fromModuleId(it)) },
+                                openDeadlineCount = openDeadlineCount,
+                                noteCount = noteCount,
+                                weatherSubtitle = weatherSubtitle,
+                            )
+                            AuthorAppsRow()
+                            Spacer(modifier = Modifier.height(12.dp))
+                        }
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 20.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(20.dp),
+                    ) {
+                        TodayBody(
+                            model = todayModel,
+                            visibleSections = visibleSections,
+                            onOpenModule = onOpenModule,
+                            weatherFormat = weatherFormat,
+                            onOpenNote = onOpenNote,
+                        )
+                        ToolsView(
+                            tools = visibleTools,
+                            activeTermTitle = activeTermTitle,
+                            cumulativeGpaText = cumulativeGpaText,
+                            onSelectTool = { onOpenModule(ModuleRoute.fromModuleId(it)) },
+                            openDeadlineCount = openDeadlineCount,
+                            noteCount = noteCount,
+                            weatherSubtitle = weatherSubtitle,
+                        )
+                        AuthorAppsRow()
+                        Spacer(modifier = Modifier.height(12.dp))
+                    }
+                }
             }
         }
     }
@@ -530,13 +604,35 @@ fun AuthorAppsRow(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text(
-                            text = app.name,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = colors.ink,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        val iconRes = when (app.id) {
+                            "routeline" -> R.drawable.ic_app_routeline
+                            "mantissa" -> R.drawable.ic_app_mantissa
+                            else -> null
+                        }
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            if (iconRes != null) {
+                                Image(
+                                    painter = painterResource(iconRes),
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(RoundedCornerShape(8.dp)),
+                                )
+                            }
+                            Text(
+                                text = app.name,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = colors.ink,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
                             contentDescription = null,
@@ -554,6 +650,8 @@ private enum class SettingsSubRoute {
     MAIN,
     DATA_USE,
     REMINDERS,
+    BACKUP,
+    ABOUT,
 }
 
 /**
@@ -580,10 +678,25 @@ fun ModuleScreen(
     weatherStore: WeatherStore? = null,
     initialNoteId: UUID? = null,
     onConsumeInitialNote: () -> Unit = {},
+    languageStore: LanguageStore? = null,
+    backupManager: BackupManager? = null,
+    backupFolderStore: BackupFolderStore? = null,
+    onRestored: (suspend () -> Unit)? = null,
+    incomingBackup: IncomingBackupIntentState? = null,
+    onConsumeIncomingBackup: (Boolean) -> Unit = {},
+    openBackupToken: Int = 0,
 ) {
     val colors = LocalKitbagColors.current
-    var settingsSubRoute by remember(route) { mutableStateOf(SettingsSubRoute.MAIN) }
-    var calendarShowingReminders by remember(route) { mutableStateOf(false) }
+    var settingsSubRoute by rememberSaveable(route.moduleId.name) { mutableStateOf(SettingsSubRoute.MAIN) }
+    var calendarShowingReminders by rememberSaveable(route.moduleId.name) { mutableStateOf(false) }
+    var handledBackupToken by rememberSaveable { mutableIntStateOf(0) }
+
+    LaunchedEffect(route, openBackupToken) {
+        if (route == ModuleRoute.Settings && openBackupToken > handledBackupToken && incomingBackup != null) {
+            handledBackupToken = openBackupToken
+            settingsSubRoute = SettingsSubRoute.BACKUP
+        }
+    }
 
     BackHandler(
         enabled = (route == ModuleRoute.Settings && settingsSubRoute != SettingsSubRoute.MAIN) ||
@@ -701,10 +814,28 @@ fun ModuleScreen(
                             onSyncReminders = onSyncReminders,
                             onBack = { settingsSubRoute = SettingsSubRoute.MAIN },
                         )
+                    } else if (settingsSubRoute == SettingsSubRoute.BACKUP &&
+                        backupManager != null &&
+                        backupFolderStore != null
+                    ) {
+                        BackupScreen(
+                            backupManager = backupManager,
+                            folderStore = backupFolderStore,
+                            onRestored = { onRestored?.invoke() },
+                            onBack = { settingsSubRoute = SettingsSubRoute.MAIN },
+                            incomingBackup = incomingBackup,
+                            onConsumeIncomingBackup = onConsumeIncomingBackup,
+                        )
+                    } else if (settingsSubRoute == SettingsSubRoute.ABOUT) {
+                        AboutScreen(
+                            onBack = { settingsSubRoute = SettingsSubRoute.MAIN },
+                        )
                     } else {
                         SettingsScreen(
                             themeStore = themeStore,
                             layoutStore = layoutStore,
+                            languageStore = languageStore,
+                            onSyncReminders = onSyncReminders,
                             onOpenDataUse = if (dataUseStore != null) {
                                 { settingsSubRoute = SettingsSubRoute.DATA_USE }
                             } else {
@@ -715,6 +846,12 @@ fun ModuleScreen(
                             } else {
                                 null
                             },
+                            onOpenBackup = if (backupManager != null && backupFolderStore != null) {
+                                { settingsSubRoute = SettingsSubRoute.BACKUP }
+                            } else {
+                                null
+                            },
+                            onOpenAbout = { settingsSubRoute = SettingsSubRoute.ABOUT },
                         )
                     }
                 }
@@ -792,8 +929,12 @@ fun SettingsScreen(
     themeStore: ThemeStore,
     layoutStore: LayoutStore,
     modifier: Modifier = Modifier,
+    languageStore: LanguageStore? = null,
+    onSyncReminders: SettingsRouteCallback = {},
     onOpenDataUse: SettingsRouteCallback? = null,
     onOpenReminders: SettingsRouteCallback? = null,
+    onOpenBackup: SettingsRouteCallback? = null,
+    onOpenAbout: SettingsRouteCallback? = null,
 ) {
     val colors = LocalKitbagColors.current
     val themeId by themeStore.themeId.collectAsState()
@@ -803,19 +944,26 @@ fun SettingsScreen(
     val visibleSections by layoutStore.visibleSections.collectAsState()
     val orderedTools by layoutStore.orderedTools.collectAsState()
     val visibleTools by layoutStore.visibleTools.collectAsState()
+    val languageChoiceState = languageStore?.choice?.collectAsState()
 
     val currentThemeSpec = KitbagThemeSpec.of(themeId)
-    val isJa = Locale.getDefault().language == "ja"
 
     Column(modifier = modifier.fillMaxSize()) {
         ModuleTopBar(title = stringResource(R.string.module_settings))
-        Column(
+        Box(
             modifier = Modifier
                 .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+            contentAlignment = Alignment.TopCenter,
         ) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 720.dp)
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
+            ) {
             // Appearance
             SectionHeading(title = stringResource(R.string.settings_appearance))
             ThemedCard {
@@ -831,7 +979,8 @@ fun SettingsScreen(
                             enabled = enabled,
                             modifier = Modifier
                                 .weight(1f)
-                                .sizeIn(minHeight = 44.dp),
+                                .sizeIn(minHeight = 44.dp)
+                                .semantics { this.selected = selected },
                             shape = RoundedCornerShape(10.dp),
                             color = if (selected && enabled) colors.accent else colors.surfaceElevated,
                             contentColor = if (selected && enabled) colors.onAccent else colors.ink,
@@ -861,7 +1010,11 @@ fun SettingsScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
-                                .clickable(role = Role.RadioButton) { themeStore.setTheme(id) }
+                                .selectable(
+                                    selected = selected,
+                                    role = Role.RadioButton,
+                                    onClick = { themeStore.setTheme(id) },
+                                )
                                 .padding(horizontal = 8.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -911,7 +1064,11 @@ fun SettingsScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
-                                .clickable(role = Role.RadioButton) { themeStore.setStyle(id) }
+                                .selectable(
+                                    selected = selected,
+                                    role = Role.RadioButton,
+                                    onClick = { themeStore.setStyle(id) },
+                                )
                                 .padding(horizontal = 8.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -944,25 +1101,81 @@ fun SettingsScreen(
                 }
             }
 
-            if (onOpenDataUse != null || onOpenReminders != null) {
+            if (languageStore != null) {
+                val activeLanguage = languageChoiceState?.value ?: LanguageChoice.SYSTEM
+                SectionHeading(title = stringResource(R.string.settings_language))
                 ThemedCard {
-                    Column {
-                        if (onOpenDataUse != null) {
-                            SettingsNavRow(
-                                icon = Icons.Rounded.DataUsage,
-                                label = stringResource(R.string.settings_data_usage),
-                                onClick = onOpenDataUse,
-                            )
-                            if (onOpenReminders != null) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        LanguageChoice.entries.forEachIndexed { index, choice ->
+                            val selected = activeLanguage == choice
+                            val labelRes = when (choice) {
+                                LanguageChoice.SYSTEM -> R.string.settings_language_system
+                                LanguageChoice.ENGLISH -> R.string.settings_language_en
+                                LanguageChoice.JAPANESE -> R.string.settings_language_ja
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .selectable(
+                                        selected = selected,
+                                        role = Role.RadioButton,
+                                        onClick = {
+                                            languageStore.setChoice(choice)
+                                            onSyncReminders()
+                                        },
+                                    )
+                                    .padding(horizontal = 8.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = stringResource(labelRes),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = colors.ink,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                if (selected) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = null,
+                                        tint = colors.accent,
+                                    )
+                                }
+                            }
+                            if (index < LanguageChoice.entries.lastIndex) {
                                 HorizontalDivider(thickness = 1.dp, color = colors.rule)
                             }
                         }
-                        if (onOpenReminders != null) {
+                    }
+                }
+            }
+
+            val navItems = buildList<Triple<androidx.compose.ui.graphics.vector.ImageVector, Int, () -> Unit>> {
+                if (onOpenDataUse != null) {
+                    add(Triple(Icons.Rounded.DataUsage, R.string.settings_data_usage, onOpenDataUse))
+                }
+                if (onOpenReminders != null) {
+                    add(Triple(Icons.Rounded.Notifications, R.string.settings_reminders, onOpenReminders))
+                }
+                if (onOpenBackup != null) {
+                    add(Triple(Icons.Rounded.Backup, R.string.settings_backup, onOpenBackup))
+                }
+                if (onOpenAbout != null) {
+                    add(Triple(Icons.Rounded.Info, R.string.settings_about, onOpenAbout))
+                }
+            }
+            if (navItems.isNotEmpty()) {
+                ThemedCard {
+                    Column {
+                        navItems.forEachIndexed { index, (icon, labelRes, onClick) ->
                             SettingsNavRow(
-                                icon = Icons.Rounded.Notifications,
-                                label = stringResource(R.string.settings_reminders),
-                                onClick = onOpenReminders,
+                                icon = icon,
+                                label = stringResource(labelRes),
+                                onClick = onClick,
                             )
+                            if (index < navItems.lastIndex) {
+                                HorizontalDivider(thickness = 1.dp, color = colors.rule)
+                            }
                         }
                     }
                 }
@@ -979,7 +1192,7 @@ fun SettingsScreen(
                             modifier = Modifier.size(16.dp),
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text(text = if (isJa) "リセット" else "Reset")
+                        Text(text = stringResource(R.string.action_reset))
                     }
                 },
             )
@@ -1015,7 +1228,7 @@ fun SettingsScreen(
                             modifier = Modifier.size(16.dp),
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text(text = if (isJa) "リセット" else "Reset")
+                        Text(text = stringResource(R.string.action_reset))
                     }
                 },
             )
@@ -1041,6 +1254,7 @@ fun SettingsScreen(
             }
 
             Spacer(modifier = Modifier.height(16.dp))
+            }
         }
     }
 }
@@ -1074,14 +1288,14 @@ private fun ReorderableVisibilityRow(
         IconButton(onClick = onMoveUp, enabled = canMoveUp) {
             Icon(
                 imageVector = Icons.Rounded.ArrowUpward,
-                contentDescription = null,
+                contentDescription = stringResource(R.string.action_move_up),
                 tint = if (canMoveUp) colors.inkSecondary else colors.inkMuted.copy(alpha = 0.35f),
             )
         }
         IconButton(onClick = onMoveDown, enabled = canMoveDown) {
             Icon(
                 imageVector = Icons.Rounded.ArrowDownward,
-                contentDescription = null,
+                contentDescription = stringResource(R.string.action_move_down),
                 tint = if (canMoveDown) colors.inkSecondary else colors.inkMuted.copy(alpha = 0.35f),
             )
         }
