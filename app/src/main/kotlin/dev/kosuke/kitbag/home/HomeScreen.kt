@@ -3,9 +3,18 @@ package dev.kosuke.kitbag.home
 import androidx.activity.compose.BackHandler
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.core.net.toUri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -141,6 +150,7 @@ fun HomeScreen(
     weatherStore: WeatherStore? = null,
     deadlineStore: DeadlineStore? = null,
     onOpenNote: ((UUID) -> Unit)? = null,
+    drawBackground: Boolean = true,
 ) {
     val visibleSections by layoutStore.visibleSections.collectAsState()
     val visibleTools by layoutStore.visibleTools.collectAsState()
@@ -180,7 +190,7 @@ fun HomeScreen(
         "${weatherFormat.temperature(it.current.temperature)} · ${it.place.name}"
     }
 
-    ThemedBackground(modifier = modifier) {
+    val bodyContent: @Composable () -> Unit = {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -265,6 +275,16 @@ fun HomeScreen(
                     }
                 }
             }
+        }
+    }
+
+    if (drawBackground) {
+        ThemedBackground(modifier = modifier) {
+            bodyContent()
+        }
+    } else {
+        Box(modifier = modifier.fillMaxSize()) {
+            bodyContent()
         }
     }
 }
@@ -685,11 +705,13 @@ fun ModuleScreen(
     incomingBackup: IncomingBackupIntentState? = null,
     onConsumeIncomingBackup: (Boolean) -> Unit = {},
     openBackupToken: Int = 0,
+    drawBackground: Boolean = true,
 ) {
     val colors = LocalKitbagColors.current
     var settingsSubRoute by rememberSaveable(route.moduleId.name) { mutableStateOf(SettingsSubRoute.MAIN) }
     var calendarShowingReminders by rememberSaveable(route.moduleId.name) { mutableStateOf(false) }
     var handledBackupToken by rememberSaveable { mutableIntStateOf(0) }
+    val settingsScrollState = rememberScrollState()
 
     LaunchedEffect(route, openBackupToken) {
         if (route == ModuleRoute.Settings && openBackupToken > handledBackupToken && incomingBackup != null) {
@@ -709,7 +731,7 @@ fun ModuleScreen(
         }
     }
 
-    ThemedBackground(modifier = modifier) {
+    val moduleContent: @Composable () -> Unit = {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -735,36 +757,54 @@ fun ModuleScreen(
                 }
 
                 ModuleRoute.Calendar -> {
-                    if (calendarShowingReminders &&
-                        notificationPreferencesStore != null &&
-                        reminderScheduler != null
-                    ) {
-                        RemindersSettingsScreen(
-                            preferencesStore = notificationPreferencesStore,
-                            scheduler = reminderScheduler,
-                            timetableStore = timetableStore,
-                            onSyncReminders = onSyncReminders,
-                            onBack = { calendarShowingReminders = false },
-                        )
-                    } else if (deadlineStore != null &&
-                        subscriptionStore != null &&
-                        notificationPreferencesStore != null
-                    ) {
-                        CalendarScreen(
-                            deadlineStore = deadlineStore,
-                            subscriptionStore = subscriptionStore,
-                            timetableStore = timetableStore,
-                            notificationPreferencesStore = notificationPreferencesStore,
-                            now = now,
-                            onOpenReminders = {
-                                if (reminderScheduler != null) {
-                                    calendarShowingReminders = true
-                                }
-                            },
-                            zone = ZoneId.systemDefault(),
-                        )
-                    } else {
-                        Box(modifier = Modifier.fillMaxSize())
+                    AnimatedContent(
+                        targetState = calendarShowingReminders,
+                        modifier = Modifier.fillMaxSize(),
+                        transitionSpec = {
+                            val forward = targetState && !initialState
+                            val enter = slideInHorizontally(
+                                animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                                initialOffsetX = { w -> if (forward) (w * 0.08f).toInt() else -(w * 0.06f).toInt() },
+                            ) + fadeIn(tween(durationMillis = 180, easing = FastOutSlowInEasing))
+                            val exit = slideOutHorizontally(
+                                animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+                                targetOffsetX = { w -> if (forward) -(w * 0.06f).toInt() else (w * 0.08f).toInt() },
+                            ) + fadeOut(tween(durationMillis = 140, easing = FastOutSlowInEasing))
+                            enter.togetherWith(exit)
+                        },
+                        label = "calendar_sub_navigation",
+                    ) { showingReminders ->
+                        if (showingReminders &&
+                            notificationPreferencesStore != null &&
+                            reminderScheduler != null
+                        ) {
+                            RemindersSettingsScreen(
+                                preferencesStore = notificationPreferencesStore,
+                                scheduler = reminderScheduler,
+                                timetableStore = timetableStore,
+                                onSyncReminders = onSyncReminders,
+                                onBack = { calendarShowingReminders = false },
+                            )
+                        } else if (deadlineStore != null &&
+                            subscriptionStore != null &&
+                            notificationPreferencesStore != null
+                        ) {
+                            CalendarScreen(
+                                deadlineStore = deadlineStore,
+                                subscriptionStore = subscriptionStore,
+                                timetableStore = timetableStore,
+                                notificationPreferencesStore = notificationPreferencesStore,
+                                now = now,
+                                onOpenReminders = {
+                                    if (reminderScheduler != null) {
+                                        calendarShowingReminders = true
+                                    }
+                                },
+                                zone = ZoneId.systemDefault(),
+                            )
+                        } else {
+                            Box(modifier = Modifier.fillMaxSize())
+                        }
                     }
                 }
 
@@ -796,63 +836,93 @@ fun ModuleScreen(
                 }
 
                 ModuleRoute.Settings -> {
-                    if (settingsSubRoute == SettingsSubRoute.DATA_USE && dataUseStore != null) {
-                        DataUseScreen(
-                            dataUseStore = dataUseStore,
-                            onBack = { settingsSubRoute = SettingsSubRoute.MAIN },
-                            now = now,
-                            zone = ZoneId.systemDefault(),
-                        )
-                    } else if (settingsSubRoute == SettingsSubRoute.REMINDERS &&
-                        notificationPreferencesStore != null &&
-                        reminderScheduler != null
-                    ) {
-                        RemindersSettingsScreen(
-                            preferencesStore = notificationPreferencesStore,
-                            scheduler = reminderScheduler,
-                            timetableStore = timetableStore,
-                            onSyncReminders = onSyncReminders,
-                            onBack = { settingsSubRoute = SettingsSubRoute.MAIN },
-                        )
-                    } else if (settingsSubRoute == SettingsSubRoute.BACKUP &&
-                        backupManager != null &&
-                        backupFolderStore != null
-                    ) {
-                        BackupScreen(
-                            backupManager = backupManager,
-                            folderStore = backupFolderStore,
-                            onRestored = { onRestored?.invoke() },
-                            onBack = { settingsSubRoute = SettingsSubRoute.MAIN },
-                            incomingBackup = incomingBackup,
-                            onConsumeIncomingBackup = onConsumeIncomingBackup,
-                        )
-                    } else if (settingsSubRoute == SettingsSubRoute.ABOUT) {
-                        AboutScreen(
-                            onBack = { settingsSubRoute = SettingsSubRoute.MAIN },
-                        )
-                    } else {
-                        SettingsScreen(
-                            themeStore = themeStore,
-                            layoutStore = layoutStore,
-                            languageStore = languageStore,
-                            onSyncReminders = onSyncReminders,
-                            onOpenDataUse = if (dataUseStore != null) {
-                                { settingsSubRoute = SettingsSubRoute.DATA_USE }
-                            } else {
-                                null
-                            },
-                            onOpenReminders = if (notificationPreferencesStore != null && reminderScheduler != null) {
-                                { settingsSubRoute = SettingsSubRoute.REMINDERS }
-                            } else {
-                                null
-                            },
-                            onOpenBackup = if (backupManager != null && backupFolderStore != null) {
-                                { settingsSubRoute = SettingsSubRoute.BACKUP }
-                            } else {
-                                null
-                            },
-                            onOpenAbout = { settingsSubRoute = SettingsSubRoute.ABOUT },
-                        )
+                    AnimatedContent(
+                        targetState = settingsSubRoute,
+                        modifier = Modifier.fillMaxSize(),
+                        transitionSpec = {
+                            val forward = targetState != SettingsSubRoute.MAIN && initialState == SettingsSubRoute.MAIN
+                            val backward = targetState == SettingsSubRoute.MAIN && initialState != SettingsSubRoute.MAIN
+                            val enterOffset: (Int) -> Int = when {
+                                forward -> { w -> (w * 0.08f).toInt() }
+                                backward -> { w -> -(w * 0.06f).toInt() }
+                                else -> { _ -> 0 }
+                            }
+                            val exitOffset: (Int) -> Int = when {
+                                forward -> { w -> -(w * 0.06f).toInt() }
+                                backward -> { w -> (w * 0.08f).toInt() }
+                                else -> { _ -> 0 }
+                            }
+                            val enter = slideInHorizontally(
+                                animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                                initialOffsetX = enterOffset,
+                            ) + fadeIn(tween(durationMillis = 180, easing = FastOutSlowInEasing))
+                            val exit = slideOutHorizontally(
+                                animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+                                targetOffsetX = exitOffset,
+                            ) + fadeOut(tween(durationMillis = 140, easing = FastOutSlowInEasing))
+                            enter.togetherWith(exit)
+                        },
+                        label = "settings_sub_navigation",
+                    ) { subRoute ->
+                        if (subRoute == SettingsSubRoute.DATA_USE && dataUseStore != null) {
+                            DataUseScreen(
+                                dataUseStore = dataUseStore,
+                                onBack = { settingsSubRoute = SettingsSubRoute.MAIN },
+                                now = now,
+                                zone = ZoneId.systemDefault(),
+                            )
+                        } else if (subRoute == SettingsSubRoute.REMINDERS &&
+                            notificationPreferencesStore != null &&
+                            reminderScheduler != null
+                        ) {
+                            RemindersSettingsScreen(
+                                preferencesStore = notificationPreferencesStore,
+                                scheduler = reminderScheduler,
+                                timetableStore = timetableStore,
+                                onSyncReminders = onSyncReminders,
+                                onBack = { settingsSubRoute = SettingsSubRoute.MAIN },
+                            )
+                        } else if (subRoute == SettingsSubRoute.BACKUP &&
+                            backupManager != null &&
+                            backupFolderStore != null
+                        ) {
+                            BackupScreen(
+                                backupManager = backupManager,
+                                folderStore = backupFolderStore,
+                                onRestored = { onRestored?.invoke() },
+                                onBack = { settingsSubRoute = SettingsSubRoute.MAIN },
+                                incomingBackup = incomingBackup,
+                                onConsumeIncomingBackup = onConsumeIncomingBackup,
+                            )
+                        } else if (subRoute == SettingsSubRoute.ABOUT) {
+                            AboutScreen(
+                                onBack = { settingsSubRoute = SettingsSubRoute.MAIN },
+                            )
+                        } else {
+                            SettingsScreen(
+                                themeStore = themeStore,
+                                layoutStore = layoutStore,
+                                languageStore = languageStore,
+                                scrollState = settingsScrollState,
+                                onSyncReminders = onSyncReminders,
+                                onOpenDataUse = if (dataUseStore != null) {
+                                    { settingsSubRoute = SettingsSubRoute.DATA_USE }
+                                } else {
+                                    null
+                                },
+                                onOpenReminders = if (notificationPreferencesStore != null && reminderScheduler != null) {
+                                    { settingsSubRoute = SettingsSubRoute.REMINDERS }
+                                } else {
+                                    null
+                                },
+                                onOpenBackup = if (backupManager != null && backupFolderStore != null) {
+                                    { settingsSubRoute = SettingsSubRoute.BACKUP }
+                                } else {
+                                    null
+                                },
+                                onOpenAbout = { settingsSubRoute = SettingsSubRoute.ABOUT },
+                            )
+                        }
                     }
                 }
             }
@@ -879,6 +949,16 @@ fun ModuleScreen(
                     )
                 }
             }
+        }
+    }
+
+    if (drawBackground) {
+        ThemedBackground(modifier = modifier) {
+            moduleContent()
+        }
+    } else {
+        Box(modifier = modifier.fillMaxSize()) {
+            moduleContent()
         }
     }
 }
@@ -930,6 +1010,7 @@ fun SettingsScreen(
     layoutStore: LayoutStore,
     modifier: Modifier = Modifier,
     languageStore: LanguageStore? = null,
+    scrollState: ScrollState = rememberScrollState(),
     onSyncReminders: SettingsRouteCallback = {},
     onOpenDataUse: SettingsRouteCallback? = null,
     onOpenReminders: SettingsRouteCallback? = null,
@@ -954,7 +1035,7 @@ fun SettingsScreen(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(scrollState),
             contentAlignment = Alignment.TopCenter,
         ) {
             Column(

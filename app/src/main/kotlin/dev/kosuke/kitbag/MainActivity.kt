@@ -3,20 +3,28 @@ package dev.kosuke.kitbag
 import android.app.Application
 import android.content.Context
 import android.content.Intent
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.AndroidViewModel
@@ -56,6 +64,7 @@ import dev.kosuke.kitbag.support.findActivity
 import dev.kosuke.kitbag.theme.KitbagTheme
 import dev.kosuke.kitbag.theme.LocalKitbagColors
 import dev.kosuke.kitbag.theme.ThemeStore
+import dev.kosuke.kitbag.theme.ThemedBackground
 import dev.kosuke.kitbag.timetable.TimetableStore
 import dev.kosuke.kitbag.weather.WeatherStore
 import dev.kosuke.kitbag.widgets.TimetableWidget
@@ -418,8 +427,9 @@ class MainActivity : AppCompatActivity() {
                 val colors = LocalKitbagColors.current
                 val view = LocalView.current
                 if (!view.isInEditMode) {
-                    SideEffect {
-                        val window = view.context.findActivity()?.window ?: return@SideEffect
+                    LaunchedEffect(colors.background, colors.isDark) {
+                        val window = view.context.findActivity()?.window ?: return@LaunchedEffect
+                        window.setBackgroundDrawable(ColorDrawable(colors.background.toArgb()))
                         val controller = WindowCompat.getInsetsController(window, view)
                         controller.isAppearanceLightStatusBars = !colors.isDark
                         controller.isAppearanceLightNavigationBars = !colors.isDark
@@ -443,51 +453,83 @@ class MainActivity : AppCompatActivity() {
                     )
                 }
 
-                Crossfade(
-                    targetState = currentRoute,
-                    modifier = Modifier.fillMaxSize(),
-                    label = "kitbag_navigation",
-                ) { route ->
-                    if (route == null) {
-                        HomeScreen(
-                            todayModel = todayModel,
-                            layoutStore = vm.layoutStore,
-                            timetableStore = vm.timetableStore,
-                            gradeScaleStore = vm.gradeScaleStore,
-                            onOpenModule = vm::openModule,
-                            noteStore = vm.noteStore,
-                            weatherStore = vm.weatherStore,
-                            deadlineStore = vm.deadlineStore,
-                            onOpenNote = vm::openNote,
-                        )
-                    } else {
-                        ModuleScreen(
-                            route = route,
-                            now = now,
-                            themeStore = vm.themeStore,
-                            layoutStore = vm.layoutStore,
-                            timetableStore = vm.timetableStore,
-                            gradeScaleStore = vm.gradeScaleStore,
-                            onConsumeInitialCourse = vm::consumeInitialCourse,
-                            onGoHome = vm::goHome,
-                            deadlineStore = vm.deadlineStore,
-                            subscriptionStore = vm.subscriptionStore,
-                            notificationPreferencesStore = vm.notificationPreferencesStore,
-                            reminderScheduler = vm.reminderScheduler,
-                            dataUseStore = vm.dataUseStore,
-                            onSyncReminders = vm::syncReminders,
-                            noteStore = vm.noteStore,
-                            weatherStore = vm.weatherStore,
-                            initialNoteId = initialNoteId,
-                            onConsumeInitialNote = vm::consumeInitialNote,
-                            languageStore = vm.languageStore,
-                            backupManager = vm.backupManager,
-                            backupFolderStore = vm.backupFolderStore,
-                            onRestored = vm::reloadAllAfterRestore,
-                            incomingBackup = incomingBackup,
-                            onConsumeIncomingBackup = vm::consumeIncomingBackup,
-                            openBackupToken = openBackupToken,
-                        )
+                ThemedBackground(modifier = Modifier.fillMaxSize()) {
+                    AnimatedContent(
+                        targetState = currentRoute,
+                        modifier = Modifier.fillMaxSize(),
+                        contentKey = { it?.moduleId },
+                        transitionSpec = {
+                            val forward = targetState != null && initialState == null
+                            val backward = targetState == null && initialState != null
+                            val enterOffset: (Int) -> Int = when {
+                                forward -> { fullWidth -> (fullWidth * 0.08f).toInt() }
+                                backward -> { fullWidth -> -(fullWidth * 0.06f).toInt() }
+                                else -> { _ -> 0 }
+                            }
+                            val exitOffset: (Int) -> Int = when {
+                                forward -> { fullWidth -> -(fullWidth * 0.06f).toInt() }
+                                backward -> { fullWidth -> (fullWidth * 0.08f).toInt() }
+                                else -> { _ -> 0 }
+                            }
+                            val enter = slideInHorizontally(
+                                animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+                                initialOffsetX = enterOffset,
+                            ) + fadeIn(
+                                animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing),
+                            )
+                            val exit = slideOutHorizontally(
+                                animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                                targetOffsetX = exitOffset,
+                            ) + fadeOut(
+                                animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
+                            )
+                            enter.togetherWith(exit)
+                        },
+                        label = "kitbag_navigation",
+                    ) { route ->
+                        if (route == null) {
+                            HomeScreen(
+                                todayModel = todayModel,
+                                layoutStore = vm.layoutStore,
+                                timetableStore = vm.timetableStore,
+                                gradeScaleStore = vm.gradeScaleStore,
+                                onOpenModule = vm::openModule,
+                                noteStore = vm.noteStore,
+                                weatherStore = vm.weatherStore,
+                                deadlineStore = vm.deadlineStore,
+                                onOpenNote = vm::openNote,
+                                drawBackground = false,
+                            )
+                        } else {
+                            ModuleScreen(
+                                route = route,
+                                now = now,
+                                themeStore = vm.themeStore,
+                                layoutStore = vm.layoutStore,
+                                timetableStore = vm.timetableStore,
+                                gradeScaleStore = vm.gradeScaleStore,
+                                onConsumeInitialCourse = vm::consumeInitialCourse,
+                                onGoHome = vm::goHome,
+                                deadlineStore = vm.deadlineStore,
+                                subscriptionStore = vm.subscriptionStore,
+                                notificationPreferencesStore = vm.notificationPreferencesStore,
+                                reminderScheduler = vm.reminderScheduler,
+                                dataUseStore = vm.dataUseStore,
+                                onSyncReminders = vm::syncReminders,
+                                noteStore = vm.noteStore,
+                                weatherStore = vm.weatherStore,
+                                initialNoteId = initialNoteId,
+                                onConsumeInitialNote = vm::consumeInitialNote,
+                                languageStore = vm.languageStore,
+                                backupManager = vm.backupManager,
+                                backupFolderStore = vm.backupFolderStore,
+                                onRestored = vm::reloadAllAfterRestore,
+                                incomingBackup = incomingBackup,
+                                onConsumeIncomingBackup = vm::consumeIncomingBackup,
+                                openBackupToken = openBackupToken,
+                                drawBackground = false,
+                            )
+                        }
                     }
                 }
             }
