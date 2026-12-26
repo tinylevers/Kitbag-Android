@@ -32,7 +32,11 @@ All shipped AndroidX/Kotlin libraries and data attributions are recorded here wi
 | Jetpack Glance AppWidget & Material 3 (Home Screen widgets) | `androidx.glance:glance-appwidget`, `androidx.glance:glance-material3` | `1.1.1` | Apache-2.0 |
 | AndroidX WorkManager (scheduled daily backups) | `androidx.work:work-runtime-ktx` | `2.12.0` | Apache-2.0 |
 | OkHttp (ephemeral diskless HTTP client) | `com.squareup.okhttp3:okhttp` | `4.12.0` | Apache-2.0 |
+| Okio (transitive via OkHttp) | `com.squareup.okio:okio` | `3.6.0` | Apache-2.0 |
 | PDFBox-Android (grade-list PDF text extraction) | `com.tom-roush:pdfbox-android` | `2.0.27.0` | Apache-2.0 |
+| Bouncy Castle Provider (transitive via PDFBox-Android) | `org.bouncycastle:bcprov-jdk15to18` | `1.72` | MIT |
+| Bouncy Castle PKIX (transitive via PDFBox-Android) | `org.bouncycastle:bcpkix-jdk15to18` | `1.72` | MIT |
+| Bouncy Castle ASN.1/Util (transitive via PDFBox-Android) | `org.bouncycastle:bcutil-jdk15to18` | `1.72` | MIT |
 
 ## Used to build and test, not shipped
 

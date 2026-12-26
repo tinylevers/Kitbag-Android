@@ -559,7 +559,11 @@
     <string name="backup_newer_version_fmt">This backup requires a newer version of Kitbag (format v%1$d).</string>
     <string name="about_title">About &amp; Licences</string>
     <string name="about_version_fmt">Version %1$s</string>
-    <string name="about_copyright">Copyright © 2026 Kosuke Satake</string>
+    <string name="about_copyright">Copyright (c) 2026 Kosuke Satake</string>
+    <string name="about_links_heading">Links</string>
+    <string name="about_source_code">Source code</string>
+    <string name="about_privacy_policy">Privacy policy</string>
+    <string name="about_support">Support</string>
     <string name="about_privacy_heading">Privacy</string>
     <string name="about_privacy_summary">No account, no analytics, no advertising, and no location permission. All your data stays on your device.</string>
     <string name="about_license_heading">Kitbag Licence (GPL-3.0)</string>

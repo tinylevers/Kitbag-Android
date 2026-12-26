@@ -559,7 +559,11 @@
     <string name="backup_newer_version_fmt">このバックアップは新しいバージョンの Kitbag が必要です（形式 v%1$d）．</string>
     <string name="about_title">このアプリについて・ライセンス</string>
     <string name="about_version_fmt">バージョン %1$s</string>
-    <string name="about_copyright">Copyright © 2026 Kosuke Satake</string>
+    <string name="about_copyright">Copyright (c) 2026 Kosuke Satake</string>
+    <string name="about_links_heading">リンク</string>
+    <string name="about_source_code">ソースコード</string>
+    <string name="about_privacy_policy">プライバシーポリシー</string>
+    <string name="about_support">サポート</string>
     <string name="about_privacy_heading">プライバシー</string>
     <string name="about_privacy_summary">アカウント不要，解析・広告なし，位置情報権限も使用しません．すべてのデータは端末内にのみ保存されます．</string>
     <string name="about_license_heading">Kitbag ライセンス (GPL-3.0)</string>

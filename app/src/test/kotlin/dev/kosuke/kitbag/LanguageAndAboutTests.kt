@@ -1,6 +1,7 @@
 package dev.kosuke.kitbag
 
 import dev.kosuke.kitbag.core.LanguageChoice
+import dev.kosuke.kitbag.settings.AboutLinks
 import dev.kosuke.kitbag.settings.LanguageStore
 import dev.kosuke.kitbag.settings.ThirdPartyLicenses
 import dev.kosuke.kitbag.support.InMemoryKeyValueStore
@@ -48,12 +49,23 @@ class LanguageAndAboutTests {
         assertTrue(libs.isNotEmpty())
         val artifacts = libs.map { it.artifact }
         assertTrue(artifacts.any { it.contains("okhttp") })
+        assertTrue(artifacts.any { it.contains("okio") })
         assertTrue(artifacts.any { it.contains("pdfbox-android") })
+        assertTrue(artifacts.any { it.contains("bcprov") })
+        assertTrue(artifacts.any { it.contains("bcpkix") })
+        assertTrue(artifacts.any { it.contains("bcutil") })
         assertTrue(artifacts.any { it.contains("work-runtime-ktx") })
         assertTrue(artifacts.any { it.contains("documentfile") })
         assertTrue(artifacts.any { it.contains("compose-bom") })
         assertFalse(artifacts.any { it.contains("play-services", ignoreCase = true) })
         assertFalse(artifacts.any { it.contains("firebase", ignoreCase = true) })
         assertTrue(libs.all { it.name.isNotBlank() && it.version.isNotBlank() && it.license.isNotBlank() })
+    }
+
+    @Test
+    fun aboutLinksPointToAndroidRepository() {
+        assertEquals("https://github.com/tinylevers/Kitbag-Android", AboutLinks.SOURCE_CODE)
+        assertEquals("https://github.com/tinylevers/Kitbag-Android/blob/main/PRIVACY.md", AboutLinks.PRIVACY_POLICY)
+        assertEquals("https://github.com/tinylevers/Kitbag-Android/issues", AboutLinks.SUPPORT)
     }
 }

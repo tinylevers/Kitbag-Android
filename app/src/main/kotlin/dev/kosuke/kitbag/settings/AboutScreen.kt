@@ -1,11 +1,15 @@
 package dev.kosuke.kitbag.settings
 
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import androidx.core.net.toUri
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -58,6 +63,15 @@ import dev.kosuke.kitbag.theme.SectionHeading
 import dev.kosuke.kitbag.theme.ThemedCard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+/**
+ * External web links for the Android app shown on the About screen.
+ */
+object AboutLinks {
+    const val SOURCE_CODE = "https://github.com/tinylevers/Kitbag-Android"
+    const val PRIVACY_POLICY = "https://github.com/tinylevers/Kitbag-Android/blob/main/PRIVACY.md"
+    const val SUPPORT = "https://github.com/tinylevers/Kitbag-Android/issues"
+}
 
 /**
  * Shipped third-party dependency metadata displayed in About & Licences.
@@ -160,10 +174,34 @@ object ThirdPartyLicenses {
             license = "Apache-2.0",
         ),
         LibraryLicense(
+            name = "Okio",
+            artifact = "com.squareup.okio:okio",
+            version = "3.6.0",
+            license = "Apache-2.0",
+        ),
+        LibraryLicense(
             name = "PDFBox-Android",
             artifact = "com.tom-roush:pdfbox-android",
             version = "2.0.27.0",
             license = "Apache-2.0",
+        ),
+        LibraryLicense(
+            name = "Bouncy Castle Provider",
+            artifact = "org.bouncycastle:bcprov-jdk15to18",
+            version = "1.72",
+            license = "MIT",
+        ),
+        LibraryLicense(
+            name = "Bouncy Castle PKIX",
+            artifact = "org.bouncycastle:bcpkix-jdk15to18",
+            version = "1.72",
+            license = "MIT",
+        ),
+        LibraryLicense(
+            name = "Bouncy Castle ASN.1/Util",
+            artifact = "org.bouncycastle:bcutil-jdk15to18",
+            version = "1.72",
+            license = "MIT",
         ),
     )
 }
@@ -293,6 +331,27 @@ fun AboutScreen(
                     }
                 }
 
+                // Links
+                SectionHeading(title = stringResource(R.string.about_links_heading))
+                ThemedCard {
+                    Column {
+                        AboutLinkRow(
+                            label = stringResource(R.string.about_source_code),
+                            onClick = { openExternalUrl(context, AboutLinks.SOURCE_CODE) },
+                        )
+                        HorizontalDivider(thickness = 1.dp, color = colors.rule)
+                        AboutLinkRow(
+                            label = stringResource(R.string.about_privacy_policy),
+                            onClick = { openExternalUrl(context, AboutLinks.PRIVACY_POLICY) },
+                        )
+                        HorizontalDivider(thickness = 1.dp, color = colors.rule)
+                        AboutLinkRow(
+                            label = stringResource(R.string.about_support),
+                            onClick = { openExternalUrl(context, AboutLinks.SUPPORT) },
+                        )
+                    }
+                }
+
                 // Privacy
                 SectionHeading(title = stringResource(R.string.about_privacy_heading))
                 ThemedCard {
@@ -419,6 +478,47 @@ fun AboutScreen(
                 Spacer(modifier = Modifier.height(16.dp))
             }
         }
+    }
+}
+
+@Composable
+private fun AboutLinkRow(
+    label: String,
+    onClick: () -> Unit,
+) {
+    val colors = LocalKitbagColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .sizeIn(minHeight = 48.dp)
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.ink,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+            contentDescription = null,
+            tint = colors.inkMuted,
+            modifier = Modifier.size(18.dp),
+        )
+    }
+}
+
+private fun openExternalUrl(context: Context, url: String) {
+    val intent = Intent(Intent.ACTION_VIEW, url.toUri()).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    try {
+        context.startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
+        // No browser installed to handle the link.
     }
 }
 
