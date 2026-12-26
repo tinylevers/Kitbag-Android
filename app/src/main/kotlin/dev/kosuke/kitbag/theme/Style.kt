@@ -46,7 +46,7 @@ enum class DateHeaderStyle {
 }
 
 /**
- * Layout and surface geometry parameters for a [StyleId].
+ * Layout and surface geometry parameters for a [StyleId], with the values of the iOS app.
  */
 @Immutable
 data class KitbagStyleSpec(
@@ -55,12 +55,17 @@ data class KitbagStyleSpec(
     val toolsLayout: ToolsLayout,
     val header: DateHeaderStyle,
     val usesMaterial: Boolean,
+    /** What a card's corner radius and padding are multiplied by (each card names its own size). */
+    val radiusScale: Float,
+    val paddingScale: Float,
+    /** How strong a card's shadow is: 0 for none, 1 for the usual one. */
     val shadowScale: Float,
-    val cornerRadiusDp: Float,
-    val cardPaddingDp: Float,
+    val strokeWidthDp: Float,
     val sectionSpacingDp: Float,
-    val itemSpacingDp: Float,
 ) {
+    val cornerRadiusDp: Float get() = 20f * radiusScale
+    val cardPaddingDp: Float get() = 16f * paddingScale
+
     companion object {
         private val specs: Map<StyleId, KitbagStyleSpec> = mapOf(
             StyleId.CLASSIC to KitbagStyleSpec(
@@ -69,11 +74,11 @@ data class KitbagStyleSpec(
                 toolsLayout = ToolsLayout.ICONS,
                 header = DateHeaderStyle.LARGE,
                 usesMaterial = false,
+                radiusScale = 1f,
+                paddingScale = 1f,
                 shadowScale = 1f,
-                cornerRadiusDp = 16f,
-                cardPaddingDp = 16f,
-                sectionSpacingDp = 16f,
-                itemSpacingDp = 10f,
+                strokeWidthDp = 0.75f,
+                sectionSpacingDp = 18f,
             ),
             StyleId.GLASS to KitbagStyleSpec(
                 id = StyleId.GLASS,
@@ -81,11 +86,11 @@ data class KitbagStyleSpec(
                 toolsLayout = ToolsLayout.ICONS,
                 header = DateHeaderStyle.LARGE,
                 usesMaterial = true,
-                shadowScale = 0.7f,
-                cornerRadiusDp = 22f,
-                cardPaddingDp = 16f,
-                sectionSpacingDp = 16f,
-                itemSpacingDp = 10f,
+                radiusScale = 1.45f,
+                paddingScale = 1.1f,
+                shadowScale = 1.25f,
+                strokeWidthDp = 1f,
+                sectionSpacingDp = 20f,
             ),
             StyleId.BENTO to KitbagStyleSpec(
                 id = StyleId.BENTO,
@@ -93,11 +98,11 @@ data class KitbagStyleSpec(
                 toolsLayout = ToolsLayout.TILES,
                 header = DateHeaderStyle.LARGE,
                 usesMaterial = false,
-                shadowScale = 0.5f,
-                cornerRadiusDp = 20f,
-                cardPaddingDp = 14f,
+                radiusScale = 1.2f,
+                paddingScale = 1f,
+                shadowScale = 0.7f,
+                strokeWidthDp = 0.75f,
                 sectionSpacingDp = 12f,
-                itemSpacingDp = 8f,
             ),
             StyleId.EDITORIAL to KitbagStyleSpec(
                 id = StyleId.EDITORIAL,
@@ -105,11 +110,11 @@ data class KitbagStyleSpec(
                 toolsLayout = ToolsLayout.LIST,
                 header = DateHeaderStyle.EDITORIAL,
                 usesMaterial = false,
+                radiusScale = 0.25f,
+                paddingScale = 1f,
                 shadowScale = 0f,
-                cornerRadiusDp = 2f,
-                cardPaddingDp = 12f,
-                sectionSpacingDp = 18f,
-                itemSpacingDp = 10f,
+                strokeWidthDp = 1f,
+                sectionSpacingDp = 0f,
             ),
             StyleId.COMPACT to KitbagStyleSpec(
                 id = StyleId.COMPACT,
@@ -117,11 +122,11 @@ data class KitbagStyleSpec(
                 toolsLayout = ToolsLayout.SMALL_ICONS,
                 header = DateHeaderStyle.COMPACT,
                 usesMaterial = false,
-                shadowScale = 0.25f,
-                cornerRadiusDp = 12f,
-                cardPaddingDp = 11f,
+                radiusScale = 0.7f,
+                paddingScale = 0.7f,
+                shadowScale = 0.5f,
+                strokeWidthDp = 0.5f,
                 sectionSpacingDp = 10f,
-                itemSpacingDp = 6f,
             ),
         )
 

@@ -3,13 +3,15 @@ package dev.kosuke.kitbag.home
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.WbSunny
+import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.WbCloudy
+import androidx.compose.material.icons.rounded.TableChart
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import dev.kosuke.kitbag.R
+import dev.kosuke.kitbag.core.LocalDate
 import java.util.UUID
 
 /**
@@ -31,17 +33,25 @@ enum class ModuleId(
     val canHide: Boolean
         get() = this != SETTINGS
 
-    val isImplementedInK13: Boolean
-        get() = this == TIMETABLE || this == GPA || this == SETTINGS
-
+    /** The symbol drawn in white on [color], as on iOS. */
     fun icon(): ImageVector = when (this) {
-        TIMETABLE -> Icons.Rounded.Schedule
+        TIMETABLE -> Icons.Rounded.TableChart
         CALENDAR -> Icons.Rounded.CalendarMonth
         NOTES -> Icons.Rounded.Description
-        WEATHER -> Icons.Rounded.WbSunny
-        GPA -> Icons.Rounded.Calculate
+        WEATHER -> Icons.Rounded.WbCloudy
+        GPA -> Icons.Rounded.School
         SETTINGS -> Icons.Rounded.Settings
     }
+
+    val color: Color
+        get() = when (this) {
+            TIMETABLE -> Color(0xFF5C57D6)
+            CALENDAR -> Color(0xFFED4F4D)
+            NOTES -> Color(0xFFF5AD1A)
+            WEATHER -> Color(0xFF3885F2)
+            GPA -> Color(0xFF299E73)
+            SETTINGS -> Color(0xFF737887)
+        }
 
     companion object {
         fun fromRawValue(rawValue: String): ModuleId? =
@@ -80,7 +90,8 @@ sealed interface ModuleRoute {
         override val moduleId: ModuleId = ModuleId.TIMETABLE
     }
 
-    data object Calendar : ModuleRoute {
+    /** [day] opens the calendar on that day rather than on today. */
+    data class Calendar(val day: LocalDate? = null) : ModuleRoute {
         override val moduleId: ModuleId = ModuleId.CALENDAR
     }
 
@@ -103,7 +114,7 @@ sealed interface ModuleRoute {
     companion object {
         fun fromModuleId(id: ModuleId): ModuleRoute = when (id) {
             ModuleId.TIMETABLE -> Timetable()
-            ModuleId.CALENDAR -> Calendar
+            ModuleId.CALENDAR -> Calendar()
             ModuleId.NOTES -> Notes
             ModuleId.WEATHER -> Weather
             ModuleId.GPA -> Gpa

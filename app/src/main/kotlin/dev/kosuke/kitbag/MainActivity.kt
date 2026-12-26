@@ -326,7 +326,7 @@ class KitbagViewModel(
         if (intent.getBooleanExtra(ReminderReceiver.EXTRA_OPEN_CALENDAR, false)) {
             intent.removeExtra(ReminderReceiver.EXTRA_OPEN_CALENDAR)
             intent.putExtra(EXTRA_INTENT_CONSUMED, true)
-            openModule(ModuleRoute.Calendar)
+            openModule(ModuleRoute.Calendar())
             return
         }
         if (intent.action == Intent.ACTION_VIEW) {
@@ -511,7 +511,8 @@ class MainActivity : AppCompatActivity() {
 
                 val zone = ZoneId.systemDefault()
                 val subscribedToday = remember(subscriptions, eventsVersion, now, zone) {
-                    vm.subscriptionStore.upcomingForToday(now = now, zone = zone)
+                    vm.subscriptionStore.upcomingForToday(now = now, zone = zone, daysAhead = TodayModel.DAYS_AHEAD)
+                        .filterNot { it.event.isCompleted }
                         .map { SubscribedTodayItem.from(it, zone) }
                 }
                 val todayModel = remember(library, deadlineBook, noteBook, forecast, subscribedToday, now, zone) {
@@ -565,11 +566,8 @@ class MainActivity : AppCompatActivity() {
                                 todayModel = todayModel,
                                 layoutStore = vm.layoutStore,
                                 timetableStore = vm.timetableStore,
-                                gradeScaleStore = vm.gradeScaleStore,
                                 onOpenModule = vm::openModule,
-                                noteStore = vm.noteStore,
                                 weatherStore = vm.weatherStore,
-                                deadlineStore = vm.deadlineStore,
                                 onOpenNote = vm::openNote,
                                 drawBackground = false,
                             )

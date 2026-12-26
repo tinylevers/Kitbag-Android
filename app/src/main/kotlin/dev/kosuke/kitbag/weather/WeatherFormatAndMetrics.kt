@@ -12,6 +12,7 @@ import androidx.compose.material.icons.rounded.Thunderstorm
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material.icons.rounded.WbCloudy
 import androidx.compose.material.icons.rounded.WbSunny
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import dev.kosuke.kitbag.R
 import dev.kosuke.kitbag.core.Forecast
@@ -404,4 +405,29 @@ fun WeatherKind.icon(isDay: Boolean = true): ImageVector = when (this) {
     -> Icons.Rounded.AcUnit
     WeatherKind.THUNDERSTORM, WeatherKind.THUNDERSTORM_WITH_HAIL -> Icons.Rounded.Thunderstorm
     WeatherKind.UNKNOWN -> Icons.AutoMirrored.Rounded.HelpOutline
+}
+
+/** The color of the weather's symbol. */
+fun WeatherKind.symbolColor(isDay: Boolean): Color = when (this) {
+    WeatherKind.CLEAR, WeatherKind.MAINLY_CLEAR -> if (isDay) Color(0xFFF2A900) else Color(0xFF6B66D6)
+    WeatherKind.PARTLY_CLOUDY, WeatherKind.OVERCAST, WeatherKind.FOG -> Color(0xFF99A6B8)
+    WeatherKind.DRIZZLE, WeatherKind.RAIN, WeatherKind.HEAVY_RAIN, WeatherKind.RAIN_SHOWERS,
+    WeatherKind.HEAVY_RAIN_SHOWERS, WeatherKind.FREEZING_DRIZZLE, WeatherKind.FREEZING_RAIN,
+    -> Color(0xFF32ADE6)
+    WeatherKind.SNOW, WeatherKind.HEAVY_SNOW, WeatherKind.SNOW_GRAINS, WeatherKind.SNOW_SHOWERS -> Color(0xFF5AC8FA)
+    WeatherKind.THUNDERSTORM, WeatherKind.THUNDERSTORM_WITH_HAIL -> Color(0xFFD9A400)
+    WeatherKind.UNKNOWN -> Color(0xFF8E8E93)
+}
+
+/** The tint of a card that shows this weather. */
+fun WeatherKind.cardTint(isDay: Boolean): Color = when (this) {
+    WeatherKind.CLEAR, WeatherKind.MAINLY_CLEAR -> if (isDay) Color(0xFF4C9BFF) else Color(0xFF5B5BD6)
+    WeatherKind.PARTLY_CLOUDY -> if (isDay) Color(0xFF6AA6E8) else Color(0xFF6A6FC9)
+    WeatherKind.OVERCAST, WeatherKind.FOG -> Color(0xFF7A8CA8)
+    WeatherKind.DRIZZLE, WeatherKind.RAIN, WeatherKind.HEAVY_RAIN, WeatherKind.RAIN_SHOWERS,
+    WeatherKind.HEAVY_RAIN_SHOWERS, WeatherKind.FREEZING_DRIZZLE, WeatherKind.FREEZING_RAIN,
+    -> Color(0xFF4A7FB5)
+    WeatherKind.SNOW, WeatherKind.HEAVY_SNOW, WeatherKind.SNOW_GRAINS, WeatherKind.SNOW_SHOWERS -> Color(0xFF7FC4E6)
+    WeatherKind.THUNDERSTORM, WeatherKind.THUNDERSTORM_WITH_HAIL -> Color(0xFF8B6BD6)
+    WeatherKind.UNKNOWN -> Color(0xFF8E8E93)
 }

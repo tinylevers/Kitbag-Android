@@ -1,8 +1,8 @@
 package dev.kosuke.kitbag.home
 
-import androidx.activity.compose.BackHandler
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -11,7 +11,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.core.net.toUri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
@@ -77,6 +76,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -88,6 +88,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import dev.kosuke.kitbag.R
 import dev.kosuke.kitbag.backup.BackupFolderStore
 import dev.kosuke.kitbag.backup.BackupManager
@@ -122,6 +123,7 @@ import dev.kosuke.kitbag.theme.ThemeId
 import dev.kosuke.kitbag.theme.ThemeStore
 import dev.kosuke.kitbag.theme.ThemedBackground
 import dev.kosuke.kitbag.theme.ThemedCard
+import dev.kosuke.kitbag.theme.TodayLayout
 import dev.kosuke.kitbag.theme.ToolsLayout
 import dev.kosuke.kitbag.timetable.TimetableScreen
 import dev.kosuke.kitbag.timetable.TimetableStore
@@ -143,51 +145,44 @@ fun HomeScreen(
     todayModel: TodayModel,
     layoutStore: LayoutStore,
     timetableStore: TimetableStore,
-    gradeScaleStore: GradeScaleStore,
     onOpenModule: (ModuleRoute) -> Unit,
     modifier: Modifier = Modifier,
-    noteStore: NoteStore? = null,
     weatherStore: WeatherStore? = null,
-    deadlineStore: DeadlineStore? = null,
     onOpenNote: ((UUID) -> Unit)? = null,
     drawBackground: Boolean = true,
 ) {
     val visibleSections by layoutStore.visibleSections.collectAsState()
     val visibleTools by layoutStore.visibleTools.collectAsState()
     val library by timetableStore.library.collectAsState()
-    val chosenScaleId by gradeScaleStore.chosenId.collectAsState()
-    val customScales by gradeScaleStore.scales.collectAsState()
-    val noteBookState = noteStore?.book?.collectAsState()
-    val weatherForecastState = weatherStore?.forecast?.collectAsState()
     val unitPreferenceState = weatherStore?.unitPreference?.collectAsState()
-    val deadlineBookState = deadlineStore?.book?.collectAsState()
 
     val locale = Locale.getDefault()
     val weatherFormat = remember(unitPreferenceState?.value, locale) {
         val pref = unitPreferenceState?.value ?: UnitPreference.AUTOMATIC
         WeatherFormat(usesUSUnits = pref.usesUSUnits(locale))
     }
-
-    val cumulativeGpaText = remember(library, chosenScaleId, customScales) {
-        val inputs = library.ordered.map { term ->
-            val scale = gradeScaleStore.scale(term.gradeScaleID)
-            val entries = term.courses.map { course ->
-                GPA.Entry(
-                    credits = course.credits ?: 0.0,
-                    grade = course.grade,
-                    mode = course.gpaMode,
-                )
-            }
-            GPA.TermInput(entries = entries, scale = scale, included = term.countsInCumulativeGPA)
-        }
-        GPA.cumulative(inputs)?.let { String.format(Locale.ROOT, "%.2f", it.gpa) }
+    val courseCode: (UUID) -> String? = { id ->
+        library.ordered.firstNotNullOfOrNull { term -> term.courses.firstOrNull { it.id == id } }?.code
     }
-    val activeTermTitle = todayModel.activeTerm?.title?.takeIf { it.isNotBlank() }
-    val openDeadlineCount = deadlineBookState?.value?.deadlines?.count { !it.isDone }
-    val noteCount = noteBookState?.value?.notes?.count { !it.isEmpty }
-    val currentForecast = weatherForecastState?.value ?: todayModel.forecast
-    val weatherSubtitle = currentForecast?.let {
-        "${weatherFormat.temperature(it.current.temperature)} · ${it.place.name}"
+    val style = LocalKitbagStyle.current
+    val sectionGap = if (style.todayLayout == TodayLayout.EDITORIAL) 24.dp else 30.dp
+
+    val today: @Composable () -> Unit = {
+        TodayBody(
+            model = todayModel,
+            visibleSections = visibleSections,
+            onOpenModule = onOpenModule,
+            weatherFormat = weatherFormat,
+            onOpenNote = onOpenNote,
+            courseCode = courseCode,
+        )
+    }
+    val tools: @Composable () -> Unit = {
+        ToolsView(
+            tools = visibleTools,
+            onSelectTool = { onOpenModule(ModuleRoute.fromModuleId(it)) },
+        )
+        AuthorAppsRow()
     }
 
     val bodyContent: @Composable () -> Unit = {
@@ -196,7 +191,13 @@ fun HomeScreen(
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)),
         ) {
-            TodayHeader(model = todayModel)
+            val scroll = rememberScrollState()
+            TodayHeader(model = todayModel, onOpenCalendar = { onOpenModule(ModuleRoute.Calendar(todayModel.today)) })
+            // An edge for the date to sit on once something passes under it.
+            HorizontalDivider(
+                thickness = 1.dp,
+                color = if (scroll.value > 0) LocalKitbagColors.current.rule else Color.Transparent,
+            )
             BoxWithConstraints(
                 modifier = Modifier
                     .weight(1f)
@@ -207,71 +208,39 @@ fun HomeScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(horizontal = 24.dp, vertical = 14.dp),
+                            .padding(horizontal = 24.dp),
                         horizontalArrangement = Arrangement.spacedBy(20.dp),
                     ) {
                         Column(
                             modifier = Modifier
                                 .weight(1.15f)
                                 .fillMaxHeight()
-                                .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(20.dp),
+                                .verticalScroll(scroll)
+                                .padding(vertical = 8.dp),
                         ) {
-                            TodayBody(
-                                model = todayModel,
-                                visibleSections = visibleSections,
-                                onOpenModule = onOpenModule,
-                                weatherFormat = weatherFormat,
-                                onOpenNote = onOpenNote,
-                            )
-                            Spacer(modifier = Modifier.height(12.dp))
+                            today()
                         }
                         Column(
                             modifier = Modifier
                                 .weight(0.85f)
                                 .fillMaxHeight()
-                                .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(20.dp),
+                                .verticalScroll(rememberScrollState())
+                                .padding(vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(sectionGap),
                         ) {
-                            ToolsView(
-                                tools = visibleTools,
-                                activeTermTitle = activeTermTitle,
-                                cumulativeGpaText = cumulativeGpaText,
-                                onSelectTool = { onOpenModule(ModuleRoute.fromModuleId(it)) },
-                                openDeadlineCount = openDeadlineCount,
-                                noteCount = noteCount,
-                                weatherSubtitle = weatherSubtitle,
-                            )
-                            AuthorAppsRow()
-                            Spacer(modifier = Modifier.height(12.dp))
+                            tools()
                         }
                     }
                 } else {
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 20.dp, vertical = 14.dp),
-                        verticalArrangement = Arrangement.spacedBy(20.dp),
+                            .verticalScroll(scroll)
+                            .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 40.dp),
+                        verticalArrangement = Arrangement.spacedBy(sectionGap),
                     ) {
-                        TodayBody(
-                            model = todayModel,
-                            visibleSections = visibleSections,
-                            onOpenModule = onOpenModule,
-                            weatherFormat = weatherFormat,
-                            onOpenNote = onOpenNote,
-                        )
-                        ToolsView(
-                            tools = visibleTools,
-                            activeTermTitle = activeTermTitle,
-                            cumulativeGpaText = cumulativeGpaText,
-                            onSelectTool = { onOpenModule(ModuleRoute.fromModuleId(it)) },
-                            openDeadlineCount = openDeadlineCount,
-                            noteCount = noteCount,
-                            weatherSubtitle = weatherSubtitle,
-                        )
-                        AuthorAppsRow()
-                        Spacer(modifier = Modifier.height(12.dp))
+                        today()
+                        tools()
                     }
                 }
             }
@@ -285,378 +254,6 @@ fun HomeScreen(
     } else {
         Box(modifier = modifier.fillMaxSize()) {
             bodyContent()
-        }
-    }
-}
-
-/**
- * Tool launcher rendered across ICONS, SMALL_ICONS, TILES, and LIST layouts.
- */
-@Composable
-fun ToolsView(
-    tools: List<ModuleId>,
-    activeTermTitle: String?,
-    cumulativeGpaText: String?,
-    onSelectTool: (ModuleId) -> Unit,
-    modifier: Modifier = Modifier,
-    openDeadlineCount: Int? = null,
-    noteCount: Int? = null,
-    weatherSubtitle: String? = null,
-) {
-    val style = LocalKitbagStyle.current
-    val colors = LocalKitbagColors.current
-    val heading = stringResource(R.string.app_name)
-
-    Column(modifier = modifier.fillMaxWidth()) {
-        SectionHeading(title = heading)
-        Spacer(modifier = Modifier.height(10.dp))
-        when (style.toolsLayout) {
-            ToolsLayout.ICONS -> {
-                ToolGrid(
-                    tools = tools,
-                    columns = 3,
-                    spacing = 10.dp,
-                ) { tool ->
-                    ThemedCard(
-                        modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(vertical = 14.dp, horizontal = 8.dp),
-                        onClick = { onSelectTool(tool) },
-                    ) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(CircleShape)
-                                    .background(colors.accentSoft),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = tool.icon(),
-                                    contentDescription = null,
-                                    tint = colors.accent,
-                                    modifier = Modifier.size(22.dp),
-                                )
-                            }
-                            Text(
-                                text = stringResource(tool.labelRes),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = colors.ink,
-                                textAlign = TextAlign.Center,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
-            }
-
-            ToolsLayout.SMALL_ICONS -> {
-                ToolGrid(
-                    tools = tools,
-                    columns = 3,
-                    spacing = 6.dp,
-                ) { tool ->
-                    ThemedCard(
-                        modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(vertical = 8.dp, horizontal = 6.dp),
-                        onClick = { onSelectTool(tool) },
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
-                        ) {
-                            Icon(
-                                imageVector = tool.icon(),
-                                contentDescription = null,
-                                tint = colors.accent,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = stringResource(tool.labelRes),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colors.ink,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
-            }
-
-            ToolsLayout.TILES -> {
-                ToolGrid(
-                    tools = tools,
-                    columns = 2,
-                    spacing = 10.dp,
-                ) { tool ->
-                    val subtitle = toolSubtitle(
-                        tool = tool,
-                        activeTermTitle = activeTermTitle,
-                        cumulativeGpaText = cumulativeGpaText,
-                        openDeadlineCount = openDeadlineCount,
-                        noteCount = noteCount,
-                        weatherSubtitle = weatherSubtitle,
-                    )
-                    ThemedCard(
-                        modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(14.dp),
-                        onClick = { onSelectTool(tool) },
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Icon(
-                                imageVector = tool.icon(),
-                                contentDescription = null,
-                                tint = colors.accent,
-                                modifier = Modifier.size(22.dp),
-                            )
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                contentDescription = null,
-                                tint = colors.inkMuted,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Text(
-                            text = stringResource(tool.labelRes),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = colors.ink,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        if (subtitle != null) {
-                            Text(
-                                text = subtitle,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.inkSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
-            }
-
-            ToolsLayout.LIST -> {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    tools.forEachIndexed { index, tool ->
-                        val subtitle = toolSubtitle(
-                            tool = tool,
-                            activeTermTitle = activeTermTitle,
-                            cumulativeGpaText = cumulativeGpaText,
-                            openDeadlineCount = openDeadlineCount,
-                            noteCount = noteCount,
-                            weatherSubtitle = weatherSubtitle,
-                        )
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onSelectTool(tool) }
-                                .padding(vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(
-                                imageVector = tool.icon(),
-                                contentDescription = null,
-                                tint = colors.accent,
-                                modifier = Modifier.size(20.dp),
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Text(
-                                text = stringResource(tool.labelRes),
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = colors.ink,
-                                modifier = Modifier.weight(1f),
-                            )
-                            if (subtitle != null) {
-                                Text(
-                                    text = subtitle,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.inkSecondary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                            }
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                contentDescription = null,
-                                tint = colors.inkMuted,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                        if (index < tools.lastIndex) {
-                            HorizontalDivider(thickness = 1.dp, color = colors.rule)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ToolGrid(
-    tools: List<ModuleId>,
-    columns: Int,
-    spacing: androidx.compose.ui.unit.Dp,
-    cell: @Composable RowScope.(ModuleId) -> Unit,
-) {
-    val rows = tools.chunked(columns)
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(spacing),
-    ) {
-        for (row in rows) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(spacing),
-            ) {
-                for (tool in row) {
-                    cell(tool)
-                }
-                repeat(columns - row.size) {
-                    Spacer(modifier = Modifier.weight(1f))
-                }
-            }
-        }
-    }
-}
-
-private fun toolSubtitle(
-    tool: ModuleId,
-    activeTermTitle: String?,
-    cumulativeGpaText: String?,
-    openDeadlineCount: Int?,
-    noteCount: Int?,
-    weatherSubtitle: String?,
-): String? = when (tool) {
-    ModuleId.TIMETABLE -> activeTermTitle
-    ModuleId.CALENDAR -> openDeadlineCount?.takeIf { it > 0 }?.toString()
-    ModuleId.NOTES -> noteCount?.takeIf { it > 0 }?.toString()
-    ModuleId.WEATHER -> weatherSubtitle
-    ModuleId.GPA -> cumulativeGpaText
-    ModuleId.SETTINGS -> null
-}
-
-/**
- * Companion launcher row strictly for `dev.kosuke.routeline` and `dev.kosuke.mantissa`
- * via [android.content.pm.PackageManager.getLaunchIntentForPackage].
- */
-@Composable
-fun AuthorAppsRow(
-    modifier: Modifier = Modifier,
-) {
-    val context = LocalContext.current
-    val colors = LocalKitbagColors.current
-    val pm = context.packageManager
-
-    val items = remember(pm) {
-        AuthorApp.all.mapNotNull { app ->
-            val launchIntent = try {
-                app.validPackageName?.let { pm?.getLaunchIntentForPackage(it) }
-            } catch (_: Exception) {
-                null
-            }
-            val action = app.action(installed = launchIntent != null)
-            if (action is AuthorApp.Action.Nothing) {
-                null
-            } else {
-                Triple(app, launchIntent, action)
-            }
-        }
-    }
-    if (items.isEmpty()) return
-
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            for ((app, launchIntent, action) in items) {
-                ThemedCard(
-                    modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                    onClick = {
-                        when (action) {
-                            is AuthorApp.Action.Open -> {
-                                val intent = launchIntent ?: pm?.getLaunchIntentForPackage(action.packageName)
-                                if (intent != null) {
-                                    try {
-                                        context.startActivity(intent)
-                                    } catch (_: ActivityNotFoundException) {
-                                        // App became unavailable between render and tap.
-                                    }
-                                }
-                            }
-                            is AuthorApp.Action.Store -> {
-                                val storeIntent = Intent(Intent.ACTION_VIEW, action.url.toUri())
-                                try {
-                                    context.startActivity(storeIntent)
-                                } catch (_: ActivityNotFoundException) {
-                                    // No browser or store client installed.
-                                }
-                            }
-                            AuthorApp.Action.Nothing -> Unit
-                        }
-                    },
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        val iconRes = when (app.id) {
-                            "routeline" -> R.drawable.ic_app_routeline
-                            "mantissa" -> R.drawable.ic_app_mantissa
-                            else -> null
-                        }
-                        Row(
-                            modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            if (iconRes != null) {
-                                Image(
-                                    painter = painterResource(iconRes),
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier
-                                        .size(32.dp)
-                                        .clip(RoundedCornerShape(8.dp)),
-                                )
-                            }
-                            Text(
-                                text = app.name,
-                                style = MaterialTheme.typography.titleSmall,
-                                color = colors.ink,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                            contentDescription = null,
-                            tint = colors.accent,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
-                }
-            }
         }
     }
 }
@@ -717,11 +314,11 @@ fun ModuleScreen(
 
     BackHandler(
         enabled = (route == ModuleRoute.Settings && settingsSubRoute != SettingsSubRoute.MAIN) ||
-            (route == ModuleRoute.Calendar && calendarShowingReminders),
+            (route is ModuleRoute.Calendar && calendarShowingReminders),
     ) {
         if (route == ModuleRoute.Settings) {
             settingsSubRoute = SettingsSubRoute.MAIN
-        } else if (route == ModuleRoute.Calendar) {
+        } else if (route is ModuleRoute.Calendar) {
             calendarShowingReminders = false
         }
     }
@@ -751,7 +348,7 @@ fun ModuleScreen(
                     )
                 }
 
-                ModuleRoute.Calendar -> {
+                is ModuleRoute.Calendar -> {
                     AnimatedContent(
                         targetState = calendarShowingReminders,
                         modifier = Modifier.fillMaxSize(),
@@ -796,6 +393,7 @@ fun ModuleScreen(
                                     }
                                 },
                                 zone = ZoneId.systemDefault(),
+                                initialDay = route.day,
                             )
                         } else {
                             Box(modifier = Modifier.fillMaxSize())

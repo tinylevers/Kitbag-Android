@@ -178,6 +178,8 @@ fun CalendarScreen(
     onOpenReminders: () -> Unit,
     modifier: Modifier = Modifier,
     zone: ZoneId = ZoneId.systemDefault(),
+    /** The day to open on, when not today. */
+    initialDay: LocalDate? = null,
 ) {
     val context = LocalContext.current
     val colors = LocalKitbagColors.current
@@ -199,9 +201,10 @@ fun CalendarScreen(
 
     var mode by rememberSaveable { mutableStateOf(CalendarMode.MONTH) }
     var displayedMonth by rememberSaveable(stateSaver = LocalDateSaver) {
-        mutableStateOf(LocalDate(today.year, today.month, 1))
+        val day = initialDay ?: today
+        mutableStateOf(LocalDate(day.year, day.month, 1))
     }
-    var selectedDay by rememberSaveable(stateSaver = LocalDateSaver) { mutableStateOf(today) }
+    var selectedDay by rememberSaveable(stateSaver = LocalDateSaver) { mutableStateOf(initialDay ?: today) }
     var doneExpanded by rememberSaveable { mutableStateOf(false) }
 
     var showMenu by remember { mutableStateOf(false) }
@@ -2213,13 +2216,7 @@ fun deadlineKindLabel(kind: DeadlineKind): String = when (kind) {
     DeadlineKind.OTHER -> stringResource(R.string.deadline_kind_other)
 }
 
-fun DeadlineKind.indicatorColor(colors: KitbagColors): Color = when (this) {
-    DeadlineKind.EXAM -> colors.danger
-    DeadlineKind.QUIZ -> colors.warning
-    DeadlineKind.ASSIGNMENT -> colors.accent
-    DeadlineKind.PROJECT -> colors.success
-    DeadlineKind.OTHER -> colors.inkSecondary
-}
+fun DeadlineKind.indicatorColor(colors: KitbagColors): Color = color(colors.isDark)
 
 @Composable
 fun describeDeadlineAlert(

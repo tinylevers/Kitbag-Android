@@ -42,47 +42,47 @@ data class SubscribedTodayItem(
     }
 }
 
+/** A line in the Due soon list: one of the person's own deadlines, or an event of a subscribed calendar. */
+sealed interface DueEntry {
+    val day: LocalDate
+    val sortInstant: Instant
+
+    data class Own(val deadline: Deadline, override val sortInstant: Instant) : DueEntry {
+        override val day: LocalDate get() = deadline.date
+    }
+
+    data class External(val item: SubscribedTodayItem, override val sortInstant: Instant) : DueEntry {
+        override val day: LocalDate get() = item.day
+    }
+}
+
 /**
- * Snapshot of Today home agenda data derived from active term, classes, deadlines,
- * subscribed events, notes, and weather.
+ * Everything Today shows at one moment, worked out once so that every layout draws the same facts.
  */
 data class TodayModel(
     val now: Instant,
     val zone: ZoneId,
     val today: LocalDate,
-    val activeTerm: Timetable?,
+    /** Whether there is a timetable at all (without one, the next-class card is left out). */
+    val hasCourses: Boolean,
     val slots: List<Timetable.Slot>,
     val nextClass: Timetable.Upcoming?,
-    val dueSoon: List<Deadline> = emptyList(),
     val overdueCount: Int = 0,
+    /** What is due within two weeks, soonest first, four at most. */
+    val soon: List<DueEntry> = emptyList(),
     val pinnedNotes: List<Note> = emptyList(),
     val forecast: Forecast? = null,
-    val subscribedDueSoon: List<SubscribedTodayItem> = emptyList(),
 ) {
-    val weekNumber: Int?
-        get() = activeTerm?.weekNumber(today)
-
-    val totalWeeks: Int?
-        get() = activeTerm?.totalWeeks()
-
+    /** Whether a part has anything to show; a part with nothing is left out, not drawn empty. */
     fun hasContent(section: TodaySection): Boolean = when (section) {
         TodaySection.WEATHER -> forecast != null
-        TodaySection.NEXT_CLASS -> nextClass != null || (activeTerm != null && activeTerm.courses.any { it.meetings.isNotEmpty() })
+        TodaySection.NEXT_CLASS -> hasCourses
         TodaySection.TODAYS_CLASSES -> slots.isNotEmpty()
-        TodaySection.DUE_SOON -> dueSoon.isNotEmpty() || overdueCount > 0 || subscribedDueSoon.isNotEmpty()
+        TodaySection.DUE_SOON -> overdueCount > 0 || soon.isNotEmpty()
         TodaySection.PINNED_NOTES -> pinnedNotes.isNotEmpty()
     }
 
-    fun isInProgress(slot: Timetable.Slot): Boolean {
-        val start = instantFor(slot.meeting.start)
-        val end = instantFor(slot.meeting.end)
-        return !now.isBefore(start) && now.isBefore(end)
-    }
-
-    fun isOver(slot: Timetable.Slot): Boolean {
-        val end = instantFor(slot.meeting.end)
-        return !now.isBefore(end)
-    }
+    fun isOver(slot: Timetable.Slot): Boolean = !now.isBefore(instantFor(slot.meeting.end))
 
     private fun instantFor(time: TimeOfDay): Instant =
         if (time.minutes >= 1440) {
@@ -96,6 +96,9 @@ data class TodayModel(
         }
 
     companion object {
+        /** How far ahead Today looks for what is due. */
+        const val DAYS_AHEAD = 14
+
         fun from(
             timetable: Timetable?,
             now: Instant = Instant.now(),
@@ -106,27 +109,31 @@ data class TodayModel(
             subscribedEvents: List<SubscribedTodayItem> = emptyList(),
         ): TodayModel {
             val today = LocalDate.from(now, zone)
-            val slots = timetable?.slots(on = today) ?: emptyList()
-            val nextClass = timetable?.upcoming(after = now, zone = zone, days = 7)
-                ?: timetable?.upcoming(after = now, zone = zone, days = 14)
             val book = DeadlineBook(deadlines)
-            val filteredSubscribed = subscribedEvents
-                .filter { it.day >= today }
-                .sortedWith(
-                    compareBy<SubscribedTodayItem>({ it.day }, { it.startTime ?: TimeOfDay.of(0, 0) }),
-                )
+            val own = book.upcoming(after = now, zone = zone)
+                .filter { it.date.daysSince(today) <= DAYS_AHEAD }
+                .take(3)
+                .map { DueEntry.Own(it, it.dueInstant(zone)) }
+            val external = subscribedEvents
+                .filter { it.day >= today && it.day.daysSince(today) <= DAYS_AHEAD }
+                .map { item ->
+                    val time = item.startTime ?: TimeOfDay.of(0, 0)
+                    val start = ZonedDateTime.of(item.day.toJavaLocalDate(), LocalTime.of(time.hour % 24, time.minute), zone)
+                    DueEntry.External(item, start.toInstant())
+                }
+                .sortedBy { it.sortInstant }
+                .take(3)
             return TodayModel(
                 now = now,
                 zone = zone,
                 today = today,
-                activeTerm = timetable,
-                slots = slots,
-                nextClass = nextClass,
-                dueSoon = book.upcoming(after = now, zone = zone),
+                hasCourses = timetable?.courses?.isNotEmpty() == true,
+                slots = timetable?.slots(on = today) ?: emptyList(),
+                nextClass = timetable?.upcoming(after = now, zone = zone, days = 7),
                 overdueCount = book.overdue(at = now, zone = zone).size,
-                pinnedNotes = NoteBook(notes.filterNot { it.isEmpty }).pinned,
+                soon = (own + external).sortedBy { it.sortInstant }.take(4),
+                pinnedNotes = NoteBook(notes.filterNot { it.isEmpty }).pinned.take(4),
                 forecast = forecast,
-                subscribedDueSoon = filteredSubscribed,
             )
         }
 

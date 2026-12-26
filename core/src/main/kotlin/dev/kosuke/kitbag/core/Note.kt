@@ -214,11 +214,9 @@ data class NoteBook(
     val notes: List<Note> = emptyList(),
 ) {
     val sorted: List<Note>
+        // Notes changed at the same moment keep the order of the file, as on iOS.
         get() = notes.sortedWith(
-            compareByDescending<Note> { it.isPinned }
-                .thenByDescending { it.modifiedAt }
-                .thenByDescending { it.createdAt }
-                .thenBy { it.id },
+            compareByDescending<Note> { it.isPinned }.thenByDescending { it.modifiedAt },
         )
 
     val pinned: List<Note>

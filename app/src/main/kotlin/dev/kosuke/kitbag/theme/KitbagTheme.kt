@@ -40,11 +40,15 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.util.Locale
 
 val LocalKitbagTheme = staticCompositionLocalOf { KitbagThemeSpec.of(ThemeId.IVORY) }
 val LocalKitbagStyle = staticCompositionLocalOf { KitbagStyleSpec.of(StyleId.CLASSIC) }
@@ -312,35 +316,43 @@ fun ThemedBackground(
     }
 }
 
+/**
+ * A surface for a group of content, with a hairline edge and a soft shadow. How round, padded and shadowed it is, and
+ * whether it lets the background through, come from the style; [radius] and [contentPadding] are the card's own size.
+ */
 @Composable
 fun ThemedCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     contentPadding: PaddingValues? = null,
     containerColor: Color? = null,
+    radius: Dp = 20.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = LocalKitbagColors.current
     val style = LocalKitbagStyle.current
 
-    val shape = RoundedCornerShape(style.cornerRadiusDp.dp)
-    val resolvedColor = containerColor ?: when {
-        style.usesMaterial -> colors.surfaceGlass
-        style.id == StyleId.EDITORIAL -> colors.surface.copy(alpha = 0.72f)
-        style.id == StyleId.BENTO -> colors.surface
-        else -> colors.surface
+    val shape = RoundedCornerShape(radius * style.radiusScale)
+    // A see-through card casts no shadow: the shadow would show through it as a second rectangle inside.
+    val resolvedColor = containerColor ?: if (style.usesMaterial) colors.surfaceGlass.copy(alpha = 0.55f) else colors.surface
+    val border = if (style.usesMaterial) {
+        BorderStroke(
+            style.strokeWidthDp.dp,
+            Brush.linearGradient(listOf(Color.White.copy(alpha = 0.45f), colors.rule, Color.White.copy(alpha = 0.08f))),
+        )
+    } else {
+        BorderStroke(style.strokeWidthDp.dp, colors.rule)
     }
-    val borderColor = when {
-        style.usesMaterial -> if (colors.isDark) {
-            Color.White.copy(alpha = 0.14f)
-        } else {
-            colors.ruleStrong.copy(alpha = 0.65f)
-        }
-        style.id == StyleId.EDITORIAL -> colors.ruleStrong
-        else -> colors.rule
-    }
-    val elevation = (2.5f * style.shadowScale).dp
+    val elevation = if (style.usesMaterial) 0.dp else (2f * style.shadowScale).dp
     val padding = contentPadding ?: PaddingValues(style.cardPaddingDp.dp)
+    val body: @Composable () -> Unit = {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(padding),
+            content = content,
+        )
+    }
 
     if (onClick != null) {
         Surface(
@@ -349,35 +361,24 @@ fun ThemedCard(
             shape = shape,
             color = resolvedColor,
             contentColor = colors.ink,
-            border = BorderStroke(1.dp, borderColor),
+            border = border,
             shadowElevation = elevation,
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(padding),
-                content = content,
-            )
-        }
+            content = body,
+        )
     } else {
         Surface(
             modifier = modifier,
             shape = shape,
             color = resolvedColor,
             contentColor = colors.ink,
-            border = BorderStroke(1.dp, borderColor),
+            border = border,
             shadowElevation = elevation,
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(padding),
-                content = content,
-            )
-        }
+            content = body,
+        )
     }
 }
 
+/** A small heading above a section: capitals, spaced out, in the theme's heading color. */
 @Composable
 fun SectionHeading(
     title: String,
@@ -385,21 +386,18 @@ fun SectionHeading(
     action: (@Composable () -> Unit)? = null,
 ) {
     val colors = LocalKitbagColors.current
-    val style = LocalKitbagStyle.current
-    if (style.todayLayout == TodayLayout.EDITORIAL) {
-        EditorialHeading(title = title, modifier = modifier, trailing = action)
-        return
-    }
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(
-            text = title,
-            style = MaterialTheme.typography.titleSmall,
-            color = colors.inkSecondary,
+            text = title.uppercase(Locale.getDefault()),
+            style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
+            letterSpacing = 1.1.sp,
+            color = colors.heading,
+            modifier = Modifier.semantics { heading() },
         )
         if (action != null) {
             action()
@@ -407,39 +405,19 @@ fun SectionHeading(
     }
 }
 
+/** The editorial style's heading on Today: small spaced capitals in serif. */
 @Composable
 fun EditorialHeading(
     title: String,
     modifier: Modifier = Modifier,
-    subtitle: String? = null,
-    trailing: (@Composable () -> Unit)? = null,
 ) {
-    val colors = LocalKitbagColors.current
-    Column(modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Serif),
-                    color = colors.ink,
-                )
-                if (!subtitle.isNullOrBlank()) {
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.inkMuted,
-                    )
-                }
-            }
-            if (trailing != null) {
-                trailing()
-            }
-        }
-        Spacer(modifier = Modifier.height(6.dp))
-        HorizontalDivider(thickness = 1.dp, color = colors.ruleStrong)
-    }
+    Text(
+        text = title.uppercase(Locale.getDefault()),
+        style = MaterialTheme.typography.labelMedium,
+        fontFamily = FontFamily.Serif,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 2.2.sp,
+        color = LocalKitbagColors.current.accent,
+        modifier = modifier.semantics { heading() },
+    )
 }
