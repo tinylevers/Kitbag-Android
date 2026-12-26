@@ -66,6 +66,7 @@ import dev.kosuke.kitbag.core.Timetable
 import dev.kosuke.kitbag.core.Weekday
 import dev.kosuke.kitbag.support.displayText
 import dev.kosuke.kitbag.support.format
+import dev.kosuke.kitbag.theme.EmptyState
 import dev.kosuke.kitbag.theme.LocalKitbagColors
 import dev.kosuke.kitbag.theme.SectionHeading
 import dev.kosuke.kitbag.theme.ThemedCard
@@ -464,27 +465,11 @@ fun UpcomingList(
     val done = book.done(zone)
 
     if (groups.isEmpty() && done.isEmpty()) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 48.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.CheckCircle,
-                contentDescription = null,
-                tint = colors.inkSecondary,
-                modifier = Modifier.size(48.dp),
-            )
-            Text(stringResource(R.string.calendar_no_deadlines), fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Text(
-                text = stringResource(R.string.calendar_no_deadlines_hint),
-                fontSize = 15.sp,
-                color = colors.inkSecondary,
-                textAlign = TextAlign.Center,
-            )
-        }
+        EmptyState(
+            icon = Icons.Rounded.CheckCircle,
+            title = stringResource(R.string.calendar_no_deadlines),
+            message = stringResource(R.string.calendar_no_deadlines_hint),
+        )
         return
     }
 

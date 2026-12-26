@@ -398,13 +398,13 @@
     <string name="notes_new_note">New note</string>
     <string name="notes_pin">Pin</string>
     <string name="notes_unpin">Unpin</string>
+    <string name="notes_select_note">Select a note</string>
     <string name="notes_no_course">No course</string>
     <string name="notes_course_label">Course</string>
     <string name="notes_attach">Attach</string>
     <string name="notes_add_photo">Add a photo</string>
     <string name="notes_attach_file">Attach a file</string>
     <string name="notes_attach_failed">Could not attach that.</string>
-    <string name="notes_attachments_count_fmt">Attachments: %1$d</string>
     <string name="notes_remove_attachment">Remove attachment</string>
     <string name="notes_open_attachment">Open</string>
     <string name="notes_share">Share</string>
@@ -657,4 +657,8 @@
     <string name="licence_liberation">Liberation Sans font (OFL 1.1)</string>
     <string name="licence_unicode">Unicode data files</string>
     <string name="licence_mpl">Public Suffix List (MPL 2.0)</string>
+    <plurals name="notes_attachments">
+        <item quantity="one">%1$d attachment</item>
+        <item quantity="other">%1$d attachments</item>
+    </plurals>
 </resources>

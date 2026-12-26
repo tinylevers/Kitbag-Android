@@ -71,6 +71,7 @@ import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import dev.kosuke.kitbag.R
@@ -214,10 +215,10 @@ object MarkdownStyler {
                 }
                 if (lineEnd > contentStart) {
                     val size = when (kind.level) {
-                        1 -> 24.sp
-                        2 -> 20.sp
-                        3 -> 18.sp
-                        else -> 16.sp
+                        1 -> 28.sp
+                        2 -> 22.sp
+                        3 -> 20.sp
+                        else -> 17.sp
                     }
                     builder.addStyle(
                         SpanStyle(
@@ -781,7 +782,11 @@ fun MarkdownEditor(
                             }
                         }
                     },
-                textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.ink),
+                textStyle = MaterialTheme.typography.bodyLarge.copy(
+                    color = colors.ink,
+                    fontSize = 17.sp,
+                    lineHeight = TextUnit.Unspecified,
+                ),
                 cursorBrush = SolidColor(colors.accent),
                 visualTransformation = visualTransformation,
                 onTextLayout = { layoutResult = it },
@@ -790,7 +795,7 @@ fun MarkdownEditor(
                         if (fieldValue.text.isEmpty()) {
                             Text(
                                 text = stringResource(R.string.notes_editor_placeholder),
-                                style = MaterialTheme.typography.bodyLarge,
+                                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp),
                                 color = colors.inkMuted,
                             )
                         }
@@ -804,23 +809,25 @@ fun MarkdownEditor(
             attachmentStrip()
         }
 
-        MarkdownFormatToolbar(
-            onBold = { applyInline("**") },
-            onItalic = { applyInline("*") },
-            onHeading = { level -> applyLine(MarkdownEditing.LineStyle.Heading(level)) },
-            onBullet = { applyLine(MarkdownEditing.LineStyle.Bullet) },
-            onChecklist = { applyLine(MarkdownEditing.LineStyle.Checkbox) },
-            onNumbered = { applyLine(MarkdownEditing.LineStyle.Numbered) },
-            onPickPhoto = onPickPhoto,
-            onPickFile = onPickFile,
-            onStrike = { applyInline("~~") },
-            onCode = { applyInline("`") },
-            onQuote = { applyLine(MarkdownEditing.LineStyle.Quote) },
-            onHideKeyboard = {
-                focusManager.clearFocus()
-                keyboardController?.hide()
-            },
-        )
+        if (isFocused) {
+            MarkdownFormatToolbar(
+                onBold = { applyInline("**") },
+                onItalic = { applyInline("*") },
+                onHeading = { level -> applyLine(MarkdownEditing.LineStyle.Heading(level)) },
+                onBullet = { applyLine(MarkdownEditing.LineStyle.Bullet) },
+                onChecklist = { applyLine(MarkdownEditing.LineStyle.Checkbox) },
+                onNumbered = { applyLine(MarkdownEditing.LineStyle.Numbered) },
+                onPickPhoto = onPickPhoto,
+                onPickFile = onPickFile,
+                onStrike = { applyInline("~~") },
+                onCode = { applyInline("`") },
+                onQuote = { applyLine(MarkdownEditing.LineStyle.Quote) },
+                onHideKeyboard = {
+                    focusManager.clearFocus()
+                    keyboardController?.hide()
+                },
+            )
+        }
     }
 }
 

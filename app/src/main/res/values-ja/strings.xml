@@ -398,13 +398,13 @@
     <string name="notes_new_note">新しいノート</string>
     <string name="notes_pin">ピン留め</string>
     <string name="notes_unpin">ピン留め解除</string>
+    <string name="notes_select_note">メモを選んでください</string>
     <string name="notes_no_course">科目なし</string>
     <string name="notes_course_label">科目</string>
     <string name="notes_attach">添付</string>
     <string name="notes_add_photo">写真を追加</string>
     <string name="notes_attach_file">ファイルを添付</string>
     <string name="notes_attach_failed">添付できませんでした．</string>
-    <string name="notes_attachments_count_fmt">添付 %1$d 件</string>
     <string name="notes_remove_attachment">添付を削除</string>
     <string name="notes_open_attachment">開く</string>
     <string name="notes_share">共有</string>
@@ -652,4 +652,7 @@
     <string name="licence_liberation">Liberation Sans フォント（OFL 1.1）</string>
     <string name="licence_unicode">Unicode データファイル</string>
     <string name="licence_mpl">Public Suffix List（MPL 2.0）</string>
+    <plurals name="notes_attachments">
+        <item quantity="other">添付 %1$d 件</item>
+    </plurals>
 </resources>

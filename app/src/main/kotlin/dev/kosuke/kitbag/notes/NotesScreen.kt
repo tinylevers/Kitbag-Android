@@ -1,5 +1,8 @@
 package dev.kosuke.kitbag.notes
 
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Check
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -15,7 +18,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,7 +25,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,8 +34,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -43,23 +42,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
 import androidx.compose.material.icons.outlined.PushPin
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AttachFile
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.School
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -86,22 +79,16 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.kosuke.kitbag.R
 import dev.kosuke.kitbag.core.Course
 import dev.kosuke.kitbag.core.LayoutWidth
-import dev.kosuke.kitbag.core.LocalDate
-import dev.kosuke.kitbag.core.Note
 import dev.kosuke.kitbag.core.NoteAttachment
-import dev.kosuke.kitbag.core.NoteBook
-import dev.kosuke.kitbag.home.ModuleTopBar
 import dev.kosuke.kitbag.support.ShareHelper
 import dev.kosuke.kitbag.support.findActivity
+import dev.kosuke.kitbag.theme.EmptyState
 import dev.kosuke.kitbag.theme.LocalKitbagColors
-import dev.kosuke.kitbag.theme.SectionHeading
-import dev.kosuke.kitbag.theme.ThemedCard
 import dev.kosuke.kitbag.theme.strongColor
 import dev.kosuke.kitbag.timetable.TimetableStore
 import kotlinx.coroutines.Dispatchers
@@ -110,8 +97,6 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import java.util.Locale
 import java.util.UUID
 
@@ -153,7 +138,8 @@ fun NotesScreen(
         library.ordered.flatMap { it.courses }.distinctBy { it.id }
     }
     val coursesById = remember(courses) { courses.associateBy { it.id } }
-    val latestCourses by rememberUpdatedState(courses)
+    val currentCourses = remember(library, now, zone) { library.active(now, zone)?.courses.orEmpty() }
+    val latestCourses by rememberUpdatedState(currentCourses)
     val latestCoursesById by rememberUpdatedState(coursesById)
 
     val editorContent = remember(noteStore) {
@@ -173,9 +159,6 @@ fun NotesScreen(
     val visibleNotes = remember(book, searchQuery) {
         book.search(searchQuery).filterNot { it.isEmpty }
     }
-    val pinnedNotes = remember(visibleNotes) { visibleNotes.filter { it.isPinned } }
-    val otherNotes = remember(visibleNotes) { visibleNotes.filterNot { it.isPinned } }
-    val allNonEmpty = remember(book) { book.notes.any { !it.isEmpty } }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val layoutWidth = LayoutWidth.fromWidth(maxWidth.value.toDouble())
@@ -193,15 +176,16 @@ fun NotesScreen(
                     unreadableNotice = unreadableNotice,
                     saveFailedNotice = saveFailedNotice,
                     onDismissNotices = noteStore::dismissNotices,
-                    allNonEmpty = allNonEmpty,
                     visibleNotes = visibleNotes,
-                    pinnedNotes = pinnedNotes,
-                    otherNotes = otherNotes,
                     coursesById = coursesById,
                     zone = zone,
-                    now = now,
                     selectedNoteId = activeOpenId,
                     onSelectNote = { id -> openNoteIdRaw = id.toString() },
+                    onSetPinned = noteStore::setPinned,
+                    onDelete = { id ->
+                        if (openNoteId == id) openNoteIdRaw = null
+                        noteStore.remove(id)
+                    },
                     onCreateNote = {
                         val created = noteStore.create()
                         openNoteIdRaw = created.id.toString()
@@ -230,42 +214,10 @@ fun NotesScreen(
                                 .padding(24.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            ThemedCard(
-                                modifier = Modifier.widthIn(max = 380.dp),
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 18.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(48.dp)
-                                            .clip(CircleShape)
-                                            .background(colors.accentSoft),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Description,
-                                            contentDescription = null,
-                                            tint = colors.accent,
-                                        )
-                                    }
-                                    Text(
-                                        text = stringResource(R.string.notes_empty_title),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = colors.ink,
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.notes_empty_hint),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = colors.inkSecondary,
-                                        textAlign = TextAlign.Center,
-                                    )
-                                }
-                            }
+                            EmptyState(
+                                icon = Icons.Rounded.Description,
+                                title = stringResource(R.string.notes_select_note),
+                            )
                         }
                     }
                 }
@@ -279,378 +231,21 @@ fun NotesScreen(
                 unreadableNotice = unreadableNotice,
                 saveFailedNotice = saveFailedNotice,
                 onDismissNotices = noteStore::dismissNotices,
-                allNonEmpty = allNonEmpty,
                 visibleNotes = visibleNotes,
-                pinnedNotes = pinnedNotes,
-                otherNotes = otherNotes,
                 coursesById = coursesById,
                 zone = zone,
-                now = now,
                 selectedNoteId = null,
                 onSelectNote = { id -> openNoteIdRaw = id.toString() },
+                onSetPinned = noteStore::setPinned,
+                onDelete = { id ->
+                    if (openNoteId == id) openNoteIdRaw = null
+                    noteStore.remove(id)
+                },
                 onCreateNote = {
                     val created = noteStore.create()
                     openNoteIdRaw = created.id.toString()
                 },
                 modifier = Modifier.fillMaxSize(),
-            )
-        }
-    }
-}
-
-@Composable
-private fun NotesListPane(
-    searchQuery: String,
-    onSearchQueryChange: (String) -> Unit,
-    unreadableNotice: Boolean,
-    saveFailedNotice: Boolean,
-    onDismissNotices: () -> Unit,
-    allNonEmpty: Boolean,
-    visibleNotes: List<Note>,
-    pinnedNotes: List<Note>,
-    otherNotes: List<Note>,
-    coursesById: Map<UUID, Course>,
-    zone: ZoneId,
-    now: Instant,
-    selectedNoteId: UUID?,
-    onSelectNote: (UUID) -> Unit,
-    onCreateNote: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = LocalKitbagColors.current
-    Box(modifier = modifier) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            ModuleTopBar(title = stringResource(R.string.module_notes))
-
-            LazyColumn(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                contentPadding = PaddingValues(
-                    start = 20.dp,
-                    end = 20.dp,
-                    top = 6.dp,
-                    bottom = 88.dp,
-                ),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                if (unreadableNotice || saveFailedNotice) {
-                    item(key = "notices") {
-                        NoteNoticeBanner(
-                            unreadable = unreadableNotice,
-                            saveFailed = saveFailedNotice,
-                            onDismiss = onDismissNotices,
-                        )
-                    }
-                }
-
-                item(key = "search") {
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = onSearchQueryChange,
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        placeholder = {
-                            Text(text = stringResource(R.string.notes_search_placeholder))
-                        },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Rounded.Search,
-                                contentDescription = null,
-                                tint = colors.inkSecondary,
-                            )
-                        },
-                        trailingIcon = if (searchQuery.isNotEmpty()) {
-                            {
-                                IconButton(onClick = { onSearchQueryChange("") }) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Close,
-                                        contentDescription = stringResource(R.string.action_dismiss),
-                                    )
-                                }
-                            }
-                        } else {
-                            null
-                        },
-                        shape = RoundedCornerShape(14.dp),
-                    )
-                }
-
-                if (!allNonEmpty && searchQuery.isBlank()) {
-                    item(key = "empty") {
-                        ThemedCard(modifier = Modifier.fillMaxWidth()) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 18.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(48.dp)
-                                        .clip(CircleShape)
-                                        .background(colors.accentSoft),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Description,
-                                        contentDescription = null,
-                                        tint = colors.accent,
-                                    )
-                                }
-                                Text(
-                                    text = stringResource(R.string.notes_empty_title),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = colors.ink,
-                                )
-                                Text(
-                                    text = stringResource(R.string.notes_empty_hint),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = colors.inkSecondary,
-                                    textAlign = TextAlign.Center,
-                                )
-                            }
-                        }
-                    }
-                } else if (visibleNotes.isEmpty() && searchQuery.isNotBlank()) {
-                    item(key = "search_empty") {
-                        ThemedCard(modifier = Modifier.fillMaxWidth()) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 14.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.notes_search_empty_title),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = colors.ink,
-                                )
-                                Text(
-                                    text = stringResource(R.string.notes_search_empty_fmt, searchQuery.trim()),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = colors.inkSecondary,
-                                    textAlign = TextAlign.Center,
-                                )
-                            }
-                        }
-                    }
-                } else {
-                    if (pinnedNotes.isNotEmpty()) {
-                        item(key = "pinned_header") {
-                            SectionHeading(title = stringResource(R.string.notes_pinned_heading))
-                        }
-                        items(pinnedNotes, key = { "pin_${it.id}" }) { note ->
-                            NoteRow(
-                                note = note,
-                                course = note.courseID?.let { coursesById[it] },
-                                zone = zone,
-                                now = now,
-                                isSelected = note.id == selectedNoteId,
-                                onClick = { onSelectNote(note.id) },
-                            )
-                        }
-                    }
-                    if (otherNotes.isNotEmpty()) {
-                        item(key = "all_header") {
-                            SectionHeading(title = stringResource(R.string.notes_all_heading))
-                        }
-                        items(otherNotes, key = { "note_${it.id}" }) { note ->
-                            NoteRow(
-                                note = note,
-                                course = note.courseID?.let { coursesById[it] },
-                                zone = zone,
-                                now = now,
-                                isSelected = note.id == selectedNoteId,
-                                onClick = { onSelectNote(note.id) },
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        FloatingActionButton(
-            onClick = onCreateNote,
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = 20.dp, bottom = 20.dp),
-            containerColor = colors.accent,
-            contentColor = colors.onAccent,
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Add,
-                contentDescription = stringResource(R.string.notes_new_note),
-            )
-        }
-    }
-}
-
-@Composable
-private fun NoteNoticeBanner(
-    unreadable: Boolean,
-    saveFailed: Boolean,
-    onDismiss: () -> Unit,
-) {
-    val colors = LocalKitbagColors.current
-    ThemedCard(
-        modifier = Modifier.fillMaxWidth(),
-        containerColor = colors.warning.copy(alpha = 0.14f),
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (unreadable) {
-                Text(
-                    text = stringResource(R.string.notes_unreadable_notice),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.ink,
-                )
-            }
-            if (saveFailed) {
-                Text(
-                    text = stringResource(R.string.notes_save_failed_notice),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.danger,
-                )
-            }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = onDismiss) {
-                    Text(text = stringResource(R.string.action_dismiss))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun NoteRow(
-    note: Note,
-    course: Course?,
-    zone: ZoneId,
-    now: Instant,
-    isSelected: Boolean = false,
-    onClick: () -> Unit,
-) {
-    val colors = LocalKitbagColors.current
-    val modifiedText = remember(note.modifiedAt, zone, now) {
-        val modDate = LocalDate.from(note.modifiedAt, zone)
-        val today = LocalDate.from(now, zone)
-        if (modDate == today) {
-            DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
-                .withLocale(Locale.getDefault())
-                .format(note.modifiedAt.atZone(zone))
-        } else {
-            DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
-                .withLocale(Locale.getDefault())
-                .format(modDate.toJavaLocalDate())
-        }
-    }
-
-    ThemedCard(
-        modifier = Modifier.fillMaxWidth(),
-        containerColor = if (isSelected) colors.accentSoft else null,
-        onClick = onClick,
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = note.title.ifBlank { stringResource(R.string.today_new_note) },
-                style = MaterialTheme.typography.titleMedium,
-                color = colors.ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                if (note.attachments.isNotEmpty()) {
-                    Surface(
-                        color = colors.surfaceElevated,
-                        contentColor = colors.inkSecondary,
-                        shape = RoundedCornerShape(999.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.AttachFile,
-                                contentDescription = stringResource(
-                                    R.string.notes_attachments_count_fmt,
-                                    note.attachments.size,
-                                ),
-                                modifier = Modifier.size(13.dp),
-                            )
-                            Text(
-                                text = note.attachments.size.toString(),
-                                style = MaterialTheme.typography.labelSmall,
-                            )
-                        }
-                    }
-                }
-                if (note.isPinned) {
-                    Icon(
-                        imageVector = Icons.Rounded.PushPin,
-                        contentDescription = stringResource(R.string.notes_pin),
-                        tint = colors.accent,
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
-            }
-        }
-
-        if (note.preview.isNotBlank()) {
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = note.preview,
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.inkSecondary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            if (course != null) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(8.dp)
-                            .clip(CircleShape)
-                            .background(course.color.strongColor()),
-                    )
-                    Text(
-                        text = course.code.ifBlank { course.title },
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colors.inkSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            } else {
-                Spacer(modifier = Modifier.weight(1f))
-            }
-
-            Text(
-                text = modifiedText,
-                style = MaterialTheme.typography.labelSmall,
-                color = colors.inkMuted,
             )
         }
     }
@@ -678,7 +273,6 @@ fun NoteEditorView(
 
     var showCourseMenu by remember { mutableStateOf(false) }
     var showAttachMenu by remember { mutableStateOf(false) }
-    var showMoreMenu by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var attachFailed by remember { mutableStateOf(false) }
 
@@ -843,13 +437,15 @@ fun NoteEditorView(
                                 },
                                 text = {
                                     Text(
-                                        text = listOfNotNull(
-                                            course.code.takeIf { it.isNotBlank() },
-                                            course.title.takeIf { it.isNotBlank() },
-                                        ).joinToString(" · "),
+                                        text = course.code.ifBlank { course.title },
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
+                                },
+                                trailingIcon = if (course.id == note.courseID) {
+                                    { Icon(Icons.Rounded.Check, contentDescription = null) }
+                                } else {
+                                    null
                                 },
                                 onClick = {
                                     showCourseMenu = false
@@ -871,7 +467,7 @@ fun NoteEditorView(
                         contentDescription = stringResource(
                             if (note.isPinned) R.string.notes_unpin else R.string.notes_pin,
                         ),
-                        tint = if (note.isPinned) colors.accent else colors.inkSecondary,
+                        tint = colors.accent,
                     )
                 }
 
@@ -883,7 +479,7 @@ fun NoteEditorView(
                         Icon(
                             imageVector = Icons.Rounded.AttachFile,
                             contentDescription = stringResource(R.string.notes_attach),
-                            tint = colors.ink,
+                            tint = colors.accent,
                         )
                     }
                     DropdownMenu(
@@ -907,50 +503,37 @@ fun NoteEditorView(
                     }
                 }
 
-                Box {
-                    IconButton(
-                        onClick = { showMoreMenu = true },
-                        modifier = Modifier.sizeIn(minWidth = 44.dp, minHeight = 44.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.MoreVert,
-                            contentDescription = stringResource(R.string.notes_share),
-                            tint = colors.ink,
-                        )
-                    }
-                    DropdownMenu(
-                        expanded = showMoreMenu,
-                        onDismissRequest = { showMoreMenu = false },
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.notes_share)) },
-                            enabled = note.body.isNotBlank(),
-                            onClick = {
-                                showMoreMenu = false
-                                val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_TEXT, note.body)
-                                }
-                                try {
-                                    context.startActivity(Intent.createChooser(sendIntent, null))
-                                } catch (_: ActivityNotFoundException) {
-                                    // No share target installed.
-                                }
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    text = stringResource(R.string.action_delete),
-                                    color = colors.danger,
-                                )
-                            },
-                            onClick = {
-                                showMoreMenu = false
-                                confirmDelete = true
-                            },
-                        )
-                    }
+                IconButton(
+                    onClick = {
+                        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, note.body)
+                        }
+                        try {
+                            context.startActivity(Intent.createChooser(sendIntent, null))
+                        } catch (_: ActivityNotFoundException) {
+                            // No share target installed.
+                        }
+                    },
+                    enabled = note.body.isNotBlank(),
+                    modifier = Modifier.sizeIn(minWidth = 44.dp, minHeight = 44.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Share,
+                        contentDescription = stringResource(R.string.notes_share),
+                        tint = colors.accent,
+                    )
+                }
+
+                IconButton(
+                    onClick = { confirmDelete = true },
+                    modifier = Modifier.sizeIn(minWidth = 44.dp, minHeight = 44.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Delete,
+                        contentDescription = stringResource(R.string.action_delete),
+                        tint = colors.accent,
+                    )
                 }
             }
         }
