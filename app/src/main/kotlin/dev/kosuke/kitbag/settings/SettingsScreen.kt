@@ -304,7 +304,7 @@ private fun Choice(name: String, selected: Boolean, onSelect: () -> Unit, previe
 }
 
 @Composable
-private fun Block(height: Dp, radius: Dp, color: Color, stroke: Color, modifier: Modifier = Modifier.fillMaxWidth()) {
+private fun Block(height: Dp, radius: Dp, color: Color, stroke: Color, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(radius)
     Box(
         modifier = modifier
@@ -336,8 +336,8 @@ private fun ThemePreview(id: ThemeId, dark: Boolean) {
         verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.Bottom),
     ) {
         Line(30.dp, 5.dp, palette.accent)
-        Block(22.dp, 5.dp, palette.surface, palette.rule)
-        Block(14.dp, 5.dp, palette.surface, palette.rule)
+        Block(22.dp, 5.dp, palette.surface, palette.rule, Modifier.fillMaxWidth())
+        Block(14.dp, 5.dp, palette.surface, palette.rule, Modifier.fillMaxWidth())
     }
 }
 

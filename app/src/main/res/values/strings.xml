@@ -21,11 +21,8 @@
     <string name="action_add">Add</string>
     <string name="action_import">Import</string>
     <string name="action_remove">Remove</string>
-    <string name="coming_in_k14_title">Coming soon</string>
-    <string name="coming_in_k14_body">This tool is scheduled for the next milestone.</string>
 
     <!-- Themes & Styles -->
-    <string name="settings_appearance">Appearance</string>
     <string name="settings_theme">Theme</string>
     <string name="settings_style">Style</string>
     <string name="appearance_system">System</string>
@@ -148,7 +145,6 @@
     <string name="course_see_calendar">See all in the calendar</string>
     <string name="course_notes_heading">Notes</string>
     <string name="course_new_note">New note for this course</string>
-    <string name="course_missing">This course no longer exists.</string>
 
     <!-- GPA -->
     <string name="gpa_cumulative_heading">Cumulative GPA</string>
@@ -219,7 +215,6 @@
 
     <!-- Data Usage -->
     <string name="settings_data_usage">Data usage</string>
-    <string name="settings_reminders">Reminders</string>
     <string name="data_use_title">Data usage</string>
     <string name="data_use_connection_now">Connection now</string>
     <string name="data_use_conn_wifi">Wi-Fi</string>
@@ -289,7 +284,6 @@
     <string name="calendar_export_classes_ics">Export classes of this term (.ics)</string>
     <string name="calendar_export_deadlines_json">Export deadlines (Kitbag file)</string>
     <string name="calendar_subscriptions_menu">Subscriptions…</string>
-    <string name="calendar_reminders_menu">Reminders…</string>
     <string name="calendar_import_error">Could not read that file.</string>
     <string name="calendar_import_no_events">There are no events in that file.</string>
     <string name="calendar_import_none_in_window">There is nothing in that file within the coming year.</string>
@@ -402,7 +396,6 @@
     <string name="notes_unpin">Unpin</string>
     <string name="notes_select_note">Select a note</string>
     <string name="notes_no_course">No course</string>
-    <string name="notes_course_label">Course</string>
     <string name="notes_attach">Attach</string>
     <string name="notes_add_photo">Add a photo</string>
     <string name="notes_attach_file">Attach a file</string>
@@ -528,7 +521,6 @@
     <string name="weather_kind_thunderstorm">Thunderstorm</string>
     <string name="weather_kind_thunderstorm_hail">Thunderstorm with hail</string>
     <string name="weather_kind_unknown">Unknown</string>
-    <string name="action_reset">Reset</string>
     <string name="action_move_up">Move up</string>
     <string name="action_move_down">Move down</string>
     <string name="settings_language">Language</string>
@@ -599,10 +591,8 @@
     <string name="widget_deadlines_overdue_fmt">%1$d overdue</string>
     <string name="widget_deadlines_empty">All caught up</string>
     <string name="widget_deadlines_mark_done">Mark done</string>
-    <string name="action_edit">Edit</string>
     <string name="timetable_share_pdf">Share PDF</string>
     <string name="timetable_save_to_device">Save to device</string>
-    <string name="calendar_month_year_pattern">MMMM yyyy</string>
     <string name="deadline_notifications_off_notice">Notifications are off, so no reminder will appear.</string>
     <string name="action_open_settings">Open settings</string>
     <plurals name="deadline_alert_minutes_before">
