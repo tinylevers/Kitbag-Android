@@ -182,6 +182,8 @@
     <string name="gpa_target_heading">目標 GPA</string>
     <string name="gpa_target_label">目標値</string>
     <string name="gpa_planned_credits">今後の履修単位数</string>
+    <string name="gpa_target_lower">目標を下げる</string>
+    <string name="gpa_target_raise">目標を上げる</string>
     <string name="gpa_target_out_of_reach">到達不可: 最高評価を超えても届きません．</string>
     <string name="gpa_target_already_safe">すでに達成圏内です．</string>
     <string name="gpa_target_needs_avg_fmt">今後の単位で平均 %1$s が必要です．</string>

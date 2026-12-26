@@ -182,6 +182,8 @@
     <string name="gpa_target_heading">Target</string>
     <string name="gpa_target_label">Target GPA</string>
     <string name="gpa_planned_credits">Credits still to earn</string>
+    <string name="gpa_target_lower">Lower the target</string>
+    <string name="gpa_target_raise">Raise the target</string>
     <string name="gpa_target_out_of_reach">Out of reach: it would need more than the top grade.</string>
     <string name="gpa_target_already_safe">Already safe: any grade keeps you at or above the target.</string>
     <string name="gpa_target_needs_avg_fmt">Needs an average of %1$s on those credits.</string>

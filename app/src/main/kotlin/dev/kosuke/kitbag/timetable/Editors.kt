@@ -83,14 +83,16 @@ fun TermEditorDialog(
     onSave: (Timetable) -> Unit,
     onDelete: (() -> Unit)?,
     onDismiss: () -> Unit,
+    /** Whether a new term is one entered for its grades: a past one, with no dates to start with. */
+    gradesOnly: Boolean = false,
 ) {
     val colors = LocalKitbagColors.current
     val context = LocalContext.current
     val thisSeason = remember { seasonOfMonth(java.time.LocalDate.now().monthValue) }
     var year by remember { mutableStateOf(existing?.year ?: defaultYear) }
-    var season by remember { mutableStateOf(existing?.season ?: thisSeason) }
+    var season by remember { mutableStateOf(existing?.season ?: if (gradesOnly) Season.FALL else thisSeason) }
     var title by remember { mutableStateOf(existing?.title.orEmpty()) }
-    var hasDates by remember { mutableStateOf(existing?.hasDates ?: true) }
+    var hasDates by remember { mutableStateOf(existing?.hasDates ?: !gradesOnly) }
     var startDate by remember { mutableStateOf(existing?.startDate ?: season.defaultDates(year).first) }
     var endDate by remember { mutableStateOf(existing?.endDate ?: season.defaultDates(year).second) }
     var copyFrom by remember { mutableStateOf<Timetable?>(null) }
@@ -112,7 +114,7 @@ fun TermEditorDialog(
                 courses = copyFrom?.let { TimetableLibrary().continuing(it) } ?: existing?.courses.orEmpty(),
                 gradeScaleID = existing?.gradeScaleID,
                 countsInCumulativeGPA = existing?.countsInCumulativeGPA ?: true,
-                gradesOnly = existing?.gradesOnly ?: false,
+                gradesOnly = existing?.gradesOnly ?: gradesOnly,
             ),
         )
     }

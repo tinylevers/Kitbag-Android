@@ -1,5 +1,10 @@
 package dev.kosuke.kitbag.gpa
 
+import dev.kosuke.kitbag.timetable.termName
+import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.key
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -8,7 +13,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,14 +30,11 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -45,7 +46,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -63,17 +63,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.kosuke.kitbag.R
 import dev.kosuke.kitbag.core.Course
-import dev.kosuke.kitbag.core.CourseColor
 import dev.kosuke.kitbag.core.GPA
 import dev.kosuke.kitbag.core.GPAMode
 import dev.kosuke.kitbag.core.GradeScale
 import dev.kosuke.kitbag.core.ReportedTerm
-import dev.kosuke.kitbag.core.Season
 import dev.kosuke.kitbag.core.Timetable
 import dev.kosuke.kitbag.home.ModuleTopBar
 import dev.kosuke.kitbag.support.ShareHelper
 import dev.kosuke.kitbag.theme.LocalKitbagColors
-import dev.kosuke.kitbag.theme.SectionHeading
 import dev.kosuke.kitbag.theme.ThemedCard
 import dev.kosuke.kitbag.timetable.TermEditorDialog
 import dev.kosuke.kitbag.timetable.TimetableStore
@@ -84,12 +81,6 @@ import java.time.Year
 import java.util.Locale
 import java.util.UUID
 import dev.kosuke.kitbag.core.ReportedCourse
-
-private data class HypotheticalCourse(
-    val id: UUID = UUID.randomUUID(),
-    val credits: Double,
-    val grade: String,
-)
 
 /**
  * GPA calculator, per-term breakdown, What-If & Target GPA calculators,
@@ -146,7 +137,6 @@ fun GpaScreen(
     val openCourseOverrides = remember { mutableStateMapOf<UUID, String>() }
     val excludedInWhatIf = remember { mutableStateMapOf<UUID, Boolean>() }
     var hypotheticalCourses by remember { mutableStateOf<List<HypotheticalCourse>>(emptyList()) }
-    var showAddHypotheticalDialog by remember { mutableStateOf(false) }
 
     val whatIfResult = remember(
         orderedTerms,
@@ -184,19 +174,18 @@ fun GpaScreen(
         GPA.cumulative(inputs)
     }
 
-    // Target GPA state
-    var targetGpaText by remember { mutableStateOf("3.50") }
-    var plannedCreditsText by remember { mutableStateOf("") }
+    var target by rememberSaveable { mutableStateOf(3.5) }
+    var plannedCreditsText by rememberSaveable { mutableStateOf("") }
 
     // Menus & dialogs
     var showTopMenu by remember { mutableStateOf(false) }
+    var showAddMenu by remember { mutableStateOf(false) }
     var showScalesManager by remember { mutableStateOf(false) }
     var addPastTermOpen by remember { mutableStateOf(false) }
     var editingTerm by remember { mutableStateOf<Timetable?>(null) }
     var addingCourseToTerm by remember { mutableStateOf<Timetable?>(null) }
     var editingCourseEntry by remember { mutableStateOf<Pair<Timetable, Course>?>(null) }
     var pickingTermScaleFor by remember { mutableStateOf<Timetable?>(null) }
-    var pickingGlobalScale by remember { mutableStateOf(false) }
 
     // PDF Import state
     var isParsingPdf by remember { mutableStateOf(false) }
@@ -233,15 +222,13 @@ fun GpaScreen(
             .filter { it.countsInCumulativeGPA }
             .flatMap { term ->
                 term.courses
-                    .filter { it.grade.isNullOrBlank() && (it.credits ?: 0.0) > 0.0 && it.gpaMode == GPAMode.COUNTED }
+                    .filter { it.grade == null && it.credits != null && it.gpaMode == GPAMode.COUNTED }
                     .map { term to it }
             }
     }
-    val gradedCountedCourses = remember(orderedTerms) {
+    val gradedCourses = remember(orderedTerms) {
         orderedTerms.flatMap { term ->
-            term.courses
-                .filter { !it.grade.isNullOrBlank() && it.gpaMode == GPAMode.COUNTED && term.countsInCumulativeGPA }
-                .map { term to it }
+            term.courses.filter { it.grade != null && it.credits != null }.map { term to it }
         }
     }
 
@@ -252,28 +239,29 @@ fun GpaScreen(
                 Box {
                     IconButton(onClick = { showTopMenu = true }) {
                         Icon(
-                            imageVector = Icons.Rounded.MoreVert,
-                            contentDescription = stringResource(R.string.gpa_term_options),
+                            imageVector = Icons.Rounded.MoreHoriz,
+                            contentDescription = stringResource(R.string.gpa_grade_scale),
+                            tint = colors.accent,
                         )
                     }
-                    DropdownMenu(
-                        expanded = showTopMenu,
-                        onDismissRequest = { showTopMenu = false },
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.gpa_add_term_menu)) },
-                            onClick = {
-                                showTopMenu = false
-                                addPastTermOpen = true
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.gpa_import_pdf_menu)) },
-                            onClick = {
-                                showTopMenu = false
-                                importPdfLauncher.launch(arrayOf("application/pdf"))
-                            },
-                        )
+                    DropdownMenu(expanded = showTopMenu, onDismissRequest = { showTopMenu = false }) {
+                        for (scale in allScales) {
+                            val chosen = GradeScale.canonicalID(scale.id) == GradeScale.canonicalID(chosenScaleId)
+                            DropdownMenuItem(
+                                text = { Text(scale.name ?: scale.id) },
+                                trailingIcon = if (chosen) {
+                                    { Icon(Icons.Rounded.Check, contentDescription = null) }
+                                } else {
+                                    null
+                                },
+                                onClick = {
+                                    showTopMenu = false
+                                    gradeScaleStore.setChosen(scale.id)
+                                    gradeScaleStore.adoptInUse()
+                                },
+                            )
+                        }
+                        HorizontalDivider()
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.gpa_edit_grade_scales)) },
                             onClick = {
@@ -281,6 +269,42 @@ fun GpaScreen(
                                 showScalesManager = true
                             },
                         )
+                    }
+                }
+                Box {
+                    IconButton(onClick = { showAddMenu = true }) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = stringResource(R.string.action_add),
+                            tint = colors.accent,
+                        )
+                    }
+                    DropdownMenu(expanded = showAddMenu, onDismissRequest = { showAddMenu = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.gpa_add_term_menu)) },
+                            onClick = {
+                                showAddMenu = false
+                                addPastTermOpen = true
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.gpa_import_pdf_menu)) },
+                            onClick = {
+                                showAddMenu = false
+                                importPdfLauncher.launch(arrayOf("application/pdf"))
+                            },
+                        )
+                        orderedTerms.firstOrNull()?.let { current ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text(stringResource(R.string.gpa_add_course_to_term_fmt, current.termName(context)))
+                                },
+                                onClick = {
+                                    showAddMenu = false
+                                    addingCourseToTerm = current
+                                },
+                            )
+                        }
                     }
                 }
             },
@@ -310,552 +334,80 @@ fun GpaScreen(
                 }
             }
 
-            // Cumulative GPA summary
-            ThemedCard {
-                Text(
-                    text = stringResource(R.string.gpa_cumulative_heading),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = colors.inkSecondary,
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                if (cumulativeResult != null) {
-                    Text(
-                        text = String.format(Locale.ROOT, "%.2f", cumulativeResult.gpa),
-                        style = MaterialTheme.typography.displaySmall,
-                        color = colors.ink,
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Text(
-                            text = stringResource(
-                                R.string.gpa_credits_counted_fmt,
-                                formatGpaCredits(cumulativeResult.credits),
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.inkSecondary,
-                        )
-                        Text(
-                            text = stringResource(
-                                R.string.gpa_credits_earned_fmt,
-                                formatGpaCredits(totalEarnedCredits),
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.inkSecondary,
-                        )
-                    }
-                } else {
-                    Text(
-                        text = "—",
-                        style = MaterialTheme.typography.displaySmall,
-                        color = colors.inkMuted,
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = stringResource(
-                            if (orderedTerms.isEmpty()) R.string.gpa_add_first_hint else R.string.gpa_empty_hint,
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.inkSecondary,
-                    )
-                    if (totalEarnedCredits > 0.0) {
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = stringResource(
-                                R.string.gpa_credits_earned_fmt,
-                                formatGpaCredits(totalEarnedCredits),
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.inkSecondary,
-                        )
-                    }
-                }
+            CumulativeCard(cumulativeResult, totalEarnedCredits, activeScale.topPoints)
 
-                Spacer(modifier = Modifier.height(10.dp))
-                HorizontalDivider(thickness = 1.dp, color = colors.rule)
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable { pickingGlobalScale = true },
-                    ) {
-                        Text(
-                            text = stringResource(R.string.gpa_grade_scale),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colors.inkMuted,
-                        )
-                        Text(
-                            text = activeScale.name ?: activeScale.id,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.ink,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    TextButton(onClick = { showScalesManager = true }) {
-                        Text(stringResource(R.string.gpa_edit_grade_scales))
-                    }
-                }
+            if (orderedTerms.isEmpty()) {
+                Text(stringResource(R.string.gpa_add_first_hint), fontSize = 15.sp, color = colors.inkSecondary)
             }
 
-            // Per-term sections
             for (term in orderedTerms) {
-                val scale = gradeScaleStore.scale(term.gradeScaleID)
+                val scale = gradeScaleStore.scale(term.gradeScaleID ?: chosenScaleId)
                 val entries = term.courses.map {
                     GPA.Entry(credits = it.credits ?: 0.0, grade = it.grade, mode = it.gpaMode)
                 }
-                val termResult = GPA.result(entries, scale)
-                val termEarned = GPA.earnedCredits(entries, scale)
-                var showTermMenu by remember(term.id) { mutableStateOf(false) }
-                val termTitle = term.title.ifBlank { stringResource(R.string.timetable_untitled_term) }
-
-                ThemedCard {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = termTitle,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = colors.ink,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            val subBadges = buildList {
-                                if (term.gradeScaleID != null) {
-                                    add(stringResource(R.string.gpa_graded_on_fmt, scale.name ?: scale.id))
-                                }
-                                if (!term.countsInCumulativeGPA) {
-                                    add(stringResource(R.string.gpa_not_in_cumulative))
-                                }
-                                if (termEarned > 0.0) {
-                                    add(stringResource(R.string.gpa_credits_earned_fmt, formatGpaCredits(termEarned)))
-                                }
-                            }
-                            if (subBadges.isNotEmpty()) {
-                                Text(
-                                    text = subBadges.joinToString(" · "),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.inkMuted,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = termResult?.let { String.format(Locale.ROOT, "%.2f", it.gpa) } ?: "—",
-                                style = MaterialTheme.typography.titleLarge,
-                                color = if (termResult != null) colors.accent else colors.inkMuted,
-                            )
-                            Box {
-                                IconButton(onClick = { showTermMenu = true }) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.MoreVert,
-                                        contentDescription = stringResource(R.string.gpa_term_options),
-                                    )
-                                }
-                                DropdownMenu(
-                                    expanded = showTermMenu,
-                                    onDismissRequest = { showTermMenu = false },
-                                ) {
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(stringResource(R.string.gpa_add_course_to_term_fmt, termTitle))
-                                        },
-                                        onClick = {
-                                            showTermMenu = false
-                                            addingCourseToTerm = term
-                                        },
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.gpa_scale_for_term)) },
-                                        onClick = {
-                                            showTermMenu = false
-                                            pickingTermScaleFor = term
-                                        },
-                                    )
-                                    DropdownMenuItem(
-                                        text = {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                            ) {
-                                                Text(
-                                                    text = stringResource(R.string.gpa_count_in_cumulative),
-                                                    modifier = Modifier.weight(1f),
-                                                )
-                                                if (term.countsInCumulativeGPA) {
-                                                    Icon(
-                                                        imageVector = Icons.Rounded.Check,
-                                                        contentDescription = null,
-                                                        tint = colors.accent,
-                                                        modifier = Modifier.size(18.dp),
-                                                    )
-                                                }
-                                            }
-                                        },
-                                        onClick = {
-                                            showTermMenu = false
-                                            timetableStore.setTermCountsInCumulativeGpa(
-                                                !term.countsInCumulativeGPA,
-                                                term.id,
-                                            )
-                                        },
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.gpa_edit_term_menu)) },
-                                        onClick = {
-                                            showTermMenu = false
-                                            editingTerm = term
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-                    if (term.courses.isEmpty()) {
-                        Text(
-                            text = stringResource(R.string.gpa_no_courses_term),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.inkSecondary,
-                        )
-                    } else {
-                        term.courses.forEachIndexed { idx, course ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { editingCourseEntry = term to course }
-                                    .padding(vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = course.code.ifBlank { course.title },
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.Medium,
-                                        color = colors.ink,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    val sub = buildList {
-                                        if (course.title.isNotBlank() && course.code.isNotBlank()) {
-                                            add(course.title)
-                                        }
-                                        if (course.credits != null) {
-                                            add(
-                                                stringResource(
-                                                    R.string.gpa_credits_count_fmt,
-                                                    formatGpaCredits(course.credits!!),
-                                                ),
-                                            )
-                                        }
-                                        if (course.gpaMode != GPAMode.COUNTED) {
-                                            add(
-                                                stringResource(
-                                                    if (course.gpaMode == GPAMode.EXCLUDED) {
-                                                        R.string.gpa_mode_excluded
-                                                    } else {
-                                                        R.string.gpa_mode_pass_fail
-                                                    },
-                                                ),
-                                            )
-                                        }
-                                    }.joinToString(" · ")
-                                    if (sub.isNotBlank()) {
-                                        Text(
-                                            text = sub,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = colors.inkSecondary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    }
-                                }
-                                Surface(
-                                    color = if (course.grade != null) colors.accentSoft else colors.surfaceElevated,
-                                    contentColor = if (course.grade != null) colors.accent else colors.inkMuted,
-                                    shape = RoundedCornerShape(8.dp),
-                                ) {
-                                    Text(
-                                        text = course.grade ?: stringResource(R.string.gpa_no_grade),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                    )
-                                }
-                            }
-                            if (idx < term.courses.lastIndex) {
-                                HorizontalDivider(thickness = 1.dp, color = colors.rule)
-                            }
-                        }
-                    }
+                val notes = listOfNotNull(
+                    term.gradeScaleID?.let { stringResource(R.string.gpa_graded_on_fmt, scale.name ?: scale.id) },
+                    stringResource(R.string.gpa_not_in_cumulative).takeIf { !term.countsInCumulativeGPA },
+                )
+                key(term.id) {
+                    TermCard(
+                        term = term,
+                        name = term.termName(context),
+                        note = notes.joinToString(" · ").ifEmpty { null },
+                        result = GPA.result(entries, scale),
+                        grades = scale.grades.map { it.label },
+                        onAddCourse = { addingCourseToTerm = term },
+                        onPickScale = { pickingTermScaleFor = term },
+                        onToggleCounts = {
+                            timetableStore.setTermCountsInCumulativeGpa(!term.countsInCumulativeGPA, term.id)
+                        },
+                        onEditTerm = { editingTerm = term },
+                        onOpenCourse = { editingCourseEntry = term to it },
+                        onSetGrade = { course, grade -> timetableStore.setGrade(grade, course.id, term.id) },
+                    )
                 }
             }
 
-            // What-If Calculator
-            SectionHeading(
-                title = stringResource(R.string.gpa_what_if_heading),
-                action = {
-                    val hasChanges = openCourseOverrides.isNotEmpty() ||
-                        excludedInWhatIf.isNotEmpty() ||
-                        hypotheticalCourses.isNotEmpty()
-                    if (hasChanges) {
-                        TextButton(
-                            onClick = {
-                                openCourseOverrides.clear()
-                                excludedInWhatIf.clear()
-                                hypotheticalCourses = emptyList()
-                            },
-                        ) {
-                            Text(stringResource(R.string.gpa_start_over))
-                        }
-                    }
-                },
-            )
-            ThemedCard {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column {
-                        Text(
-                            text = stringResource(R.string.gpa_now_label),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colors.inkMuted,
-                        )
-                        Text(
-                            text = cumulativeResult?.let { String.format(Locale.ROOT, "%.2f", it.gpa) } ?: "—",
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = colors.inkSecondary,
-                        )
-                    }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(
-                            text = stringResource(R.string.gpa_what_if_heading),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colors.accent,
-                        )
-                        Text(
-                            text = whatIfResult?.let { String.format(Locale.ROOT, "%.2f", it.gpa) } ?: "—",
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = colors.accent,
-                        )
-                    }
-                }
-
-                if (openCourses.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = stringResource(R.string.gpa_what_if_open_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.inkSecondary,
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    for ((term, course) in openCourses) {
-                        val termScale = gradeScaleStore.scale(term.gradeScaleID)
-                        val picked = openCourseOverrides[course.id]
-                        Column(modifier = Modifier.padding(vertical = 4.dp)) {
-                            Text(
-                                text = stringResource(
-                                    R.string.gpa_grade_of_fmt,
-                                    course.code.ifBlank { course.title },
-                                ),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = colors.ink,
-                            )
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                FilterChip(
-                                    selected = picked == null,
-                                    onClick = { openCourseOverrides.remove(course.id) },
-                                    label = { Text(stringResource(R.string.gpa_no_grade)) },
-                                )
-                                for (g in termScale.grades.filter { it.points != null }) {
-                                    FilterChip(
-                                        selected = picked == g.label,
-                                        onClick = { openCourseOverrides[course.id] = g.label },
-                                        label = { Text(g.label) },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        text = stringResource(R.string.gpa_what_if_hypothetical_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.inkSecondary,
-                        modifier = Modifier.weight(1f),
-                    )
-                    TextButton(onClick = { showAddHypotheticalDialog = true }) {
-                        Text(stringResource(R.string.gpa_add_credits))
-                    }
-                }
-                for (hyp in hypotheticalCourses) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(
-                            text = "${stringResource(R.string.gpa_credits_count_fmt, formatGpaCredits(hyp.credits))} · ${hyp.grade}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.ink,
-                        )
-                        IconButton(
-                            onClick = {
-                                hypotheticalCourses = hypotheticalCourses.filterNot { it.id == hyp.id }
-                            },
-                        ) {
-                            Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.action_remove))
-                        }
-                    }
-                }
-
-                if (gradedCountedCourses.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = stringResource(R.string.gpa_leave_courses_out),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = colors.inkSecondary,
-                    )
-                    for ((_, course) in gradedCountedCourses) {
-                        val isExcluded = excludedInWhatIf[course.id] == true
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    if (isExcluded) {
-                                        excludedInWhatIf.remove(course.id)
-                                    } else {
-                                        excludedInWhatIf[course.id] = true
-                                    }
-                                },
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Checkbox(
-                                checked = isExcluded,
-                                onCheckedChange = { checked ->
-                                    if (checked) {
-                                        excludedInWhatIf[course.id] = true
-                                    } else {
-                                        excludedInWhatIf.remove(course.id)
-                                    }
-                                },
-                            )
-                            Text(
-                                text = "${course.code.ifBlank { course.title }} (${course.grade ?: ""})",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.ink,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
+            if (openCourses.isNotEmpty() || orderedTerms.isNotEmpty()) {
+                WhatIfCard(
+                    open = openCourses,
+                    graded = gradedCourses,
+                    termName = { it.termName(context) },
+                    gradesFor = { gradeScaleStore.scale(it.gradeScaleID ?: chosenScaleId).countedGrades },
+                    newGrades = activeScale.countedGrades,
+                    imagined = openCourseOverrides,
+                    onImagine = { id, grade ->
+                        if (grade == null) openCourseOverrides.remove(id) else openCourseOverrides[id] = grade
+                    },
+                    hypothetical = hypotheticalCourses,
+                    onAddHypothetical = { hypotheticalCourses = hypotheticalCourses + it },
+                    onRemoveHypothetical = { gone ->
+                        hypotheticalCourses = hypotheticalCourses.filterNot { it.id == gone.id }
+                    },
+                    leftOut = excludedInWhatIf.keys,
+                    onLeaveOut = { id, out ->
+                        if (out) excludedInWhatIf[id] = true else excludedInWhatIf.remove(id)
+                    },
+                    now = cumulativeResult,
+                    projected = whatIfResult,
+                    onStartOver = {
+                        openCourseOverrides.clear()
+                        excludedInWhatIf.clear()
+                        hypotheticalCourses = emptyList()
+                    },
+                )
             }
 
-            // Target GPA Calculator
-            SectionHeading(title = stringResource(R.string.gpa_target_heading))
-            ThemedCard {
-                val targetVal = parseFiniteNonNegativeDouble(targetGpaText)
-                val plannedVal = parseFinitePositiveDouble(plannedCreditsText)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    OutlinedTextField(
-                        value = targetGpaText,
-                        onValueChange = { targetGpaText = it },
-                        label = { Text(stringResource(R.string.gpa_target_label)) },
-                        isError = targetGpaText.isNotBlank() && targetVal == null,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        singleLine = true,
-                        modifier = Modifier.weight(1f),
-                    )
-                    OutlinedTextField(
-                        value = plannedCreditsText,
-                        onValueChange = { plannedCreditsText = it },
-                        label = { Text(stringResource(R.string.gpa_planned_credits)) },
-                        isError = plannedCreditsText.isNotBlank() && plannedVal == null,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        singleLine = true,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                Spacer(modifier = Modifier.height(10.dp))
-                val maxScalePoints = activeScale.grades.mapNotNull { it.points }.maxOrNull() ?: 4.0
-                if (targetVal == null || plannedVal == null) {
-                    Text(
-                        text = stringResource(R.string.gpa_target_enter_credits),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.inkSecondary,
-                    )
-                } else {
-                    val needed = GPA.requiredAverage(cumulativeResult, plannedVal, targetVal)
-                    when {
-                        needed == null || !needed.isFinite() -> {
-                            Text(
-                                text = stringResource(R.string.gpa_target_enter_credits),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.inkSecondary,
-                            )
-                        }
-                        needed > maxScalePoints + 1e-9 -> {
-                            Text(
-                                text = stringResource(R.string.gpa_target_out_of_reach),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colors.danger,
-                            )
-                        }
-                        needed <= 0.0 -> {
-                            Text(
-                                text = stringResource(R.string.gpa_target_already_safe),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colors.success,
-                            )
-                        }
-                        else -> {
-                            Text(
-                                text = stringResource(
-                                    R.string.gpa_target_needs_avg_fmt,
-                                    String.format(Locale.ROOT, "%.2f", needed),
-                                ),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colors.ink,
-                            )
-                            val lowestGrade = GPA.lowestGrade(needed, activeScale)
-                            if (lowestGrade != null) {
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = stringResource(R.string.gpa_target_lowest_grade_fmt, lowestGrade),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.accent,
-                                )
-                            }
-                        }
-                    }
-                }
+            if (orderedTerms.isNotEmpty()) {
+                TargetCard(
+                    now = cumulativeResult,
+                    openCredits = openCourses.sumOf { it.second.credits ?: 0.0 },
+                    scale = activeScale,
+                    target = target,
+                    onTargetChange = { target = it },
+                    plannedText = plannedCreditsText,
+                    onPlannedChange = { plannedCreditsText = it },
+                )
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -863,15 +415,17 @@ fun GpaScreen(
     }
 
     if (addPastTermOpen) {
-        AddPastGradesTermDialog(
+        TermEditorDialog(
+            existing = null,
+            existingTerms = orderedTerms,
             defaultYear = Year.now().value,
-            defaultScaleId = chosenScaleId,
-            scales = allScales,
+            gradesOnly = true,
             onSave = { newTerm ->
                 timetableStore.upsertTerm(newTerm)
                 gradeScaleStore.adoptInUse()
                 addPastTermOpen = false
             },
+            onDelete = null,
             onDismiss = { addPastTermOpen = false },
         )
     }
@@ -895,9 +449,8 @@ fun GpaScreen(
 
     addingCourseToTerm?.let { term ->
         GpaCourseEditorDialog(
-            term = term,
             existingCourse = null,
-            scale = gradeScaleStore.scale(term.gradeScaleID),
+            scale = gradeScaleStore.scale(term.gradeScaleID ?: chosenScaleId),
             onSave = { savedCourse ->
                 timetableStore.upsertCourse(savedCourse, term.id)
                 addingCourseToTerm = null
@@ -909,9 +462,8 @@ fun GpaScreen(
 
     editingCourseEntry?.let { (term, course) ->
         GpaCourseEditorDialog(
-            term = term,
             existingCourse = course,
-            scale = gradeScaleStore.scale(term.gradeScaleID),
+            scale = gradeScaleStore.scale(term.gradeScaleID ?: chosenScaleId),
             onSave = { savedCourse ->
                 timetableStore.upsertCourse(savedCourse, term.id)
                 editingCourseEntry = null
@@ -921,23 +473,6 @@ fun GpaScreen(
                 editingCourseEntry = null
             },
             onDismiss = { editingCourseEntry = null },
-        )
-    }
-
-    if (pickingGlobalScale) {
-        ScalePickerDialog(
-            title = stringResource(R.string.gpa_grade_scale),
-            scales = allScales,
-            selectedId = GradeScale.canonicalID(chosenScaleId),
-            includeSameAsEverywhere = false,
-            onSelect = { selected ->
-                if (selected != null) {
-                    gradeScaleStore.setChosen(selected)
-                    gradeScaleStore.adoptInUse()
-                }
-                pickingGlobalScale = false
-            },
-            onDismiss = { pickingGlobalScale = false },
         )
     }
 
@@ -955,17 +490,6 @@ fun GpaScreen(
                 pickingTermScaleFor = null
             },
             onDismiss = { pickingTermScaleFor = null },
-        )
-    }
-
-    if (showAddHypotheticalDialog) {
-        AddHypotheticalCourseDialog(
-            scale = activeScale,
-            onAdd = { credits, grade ->
-                hypotheticalCourses = hypotheticalCourses + HypotheticalCourse(credits = credits, grade = grade)
-                showAddHypotheticalDialog = false
-            },
-            onDismiss = { showAddHypotheticalDialog = false },
         )
     }
 
@@ -1030,7 +554,7 @@ fun GpaScreen(
                         )
                         for (c in t.courses) {
                             Text(
-                                text = "${c.name} · ${formatGpaCredits(c.credits)} · ${c.grade ?: "—"}",
+                                text = "${c.name} · ${creditsText(c.credits)} · ${c.grade ?: "—"}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.inkSecondary,
                             )
@@ -1051,303 +575,6 @@ fun GpaScreen(
             },
             dismissButton = {
                 TextButton(onClick = { pdfImportPreview = null }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            },
-        )
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun AddPastGradesTermDialog(
-    defaultYear: Int,
-    defaultScaleId: String,
-    scales: List<GradeScale>,
-    onSave: (Timetable) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var yearText by remember { mutableStateOf(defaultYear.toString()) }
-    var season by remember { mutableStateOf(Season.SPRING) }
-    var title by remember { mutableStateOf("") }
-    var titleEdited by remember { mutableStateOf(false) }
-    var selectedScaleId by remember { mutableStateOf(defaultScaleId) }
-
-    val seasonLabel = stringResource(
-        when (season) {
-            Season.SPRING -> R.string.season_spring
-            Season.SUMMER -> R.string.season_summer
-            Season.FALL -> R.string.season_fall
-            Season.WINTER -> R.string.season_winter
-        },
-    )
-    LaunchedEffect(yearText, season, seasonLabel, titleEdited) {
-        if (!titleEdited) {
-            val y = yearText.toIntOrNull()
-            title = if (y != null) "$y $seasonLabel" else seasonLabel
-        }
-    }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.term_new_title)) },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                OutlinedTextField(
-                    value = yearText,
-                    onValueChange = { yearText = it.filter { ch -> ch in '0'..'9' }.take(4) },
-                    label = { Text(stringResource(R.string.term_year)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    for (s in Season.entries) {
-                        val label = stringResource(
-                            when (s) {
-                                Season.SPRING -> R.string.season_spring
-                                Season.SUMMER -> R.string.season_summer
-                                Season.FALL -> R.string.season_fall
-                                Season.WINTER -> R.string.season_winter
-                            },
-                        )
-                        FilterChip(
-                            selected = season == s,
-                            onClick = { season = s },
-                            label = { Text(label) },
-                        )
-                    }
-                }
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = {
-                        title = it
-                        titleEdited = true
-                    },
-                    label = { Text(stringResource(R.string.term_heading_label)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Text(
-                    text = stringResource(R.string.gpa_scale_for_term),
-                    style = MaterialTheme.typography.labelMedium,
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    for (scale in scales) {
-                        FilterChip(
-                            selected = selectedScaleId == scale.id,
-                            onClick = { selectedScaleId = scale.id },
-                            label = { Text(scale.name ?: scale.id) },
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    onSave(
-                        Timetable(
-                            title = title.trim(),
-                            year = yearText.toIntOrNull(),
-                            season = season,
-                            gradeScaleID = selectedScaleId,
-                            gradesOnly = true,
-                        ),
-                    )
-                },
-            ) {
-                Text(stringResource(R.string.action_save))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.action_cancel))
-            }
-        },
-    )
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun GpaCourseEditorDialog(
-    term: Timetable,
-    existingCourse: Course?,
-    scale: GradeScale,
-    onSave: (Course) -> Unit,
-    onDelete: (() -> Unit)?,
-    onDismiss: () -> Unit,
-) {
-    val colors = LocalKitbagColors.current
-    var code by remember { mutableStateOf(existingCourse?.code ?: "") }
-    var title by remember { mutableStateOf(existingCourse?.title ?: "") }
-    var creditsText by remember {
-        mutableStateOf(existingCourse?.credits?.let { formatGpaCredits(it) } ?: "2")
-    }
-    var selectedGrade by remember { mutableStateOf(existingCourse?.grade) }
-    var gpaMode by remember { mutableStateOf(existingCourse?.gpaMode ?: GPAMode.COUNTED) }
-    var confirmDelete by remember { mutableStateOf(false) }
-
-    val trimmedCredits = creditsText.trim()
-    val parsedCredits = if (trimmedCredits.isEmpty()) null else parseFiniteNonNegativeDouble(trimmedCredits)
-    val creditsValid = trimmedCredits.isEmpty() || parsedCredits != null
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                stringResource(
-                    if (existingCourse == null) R.string.course_new_title else R.string.course_edit_title,
-                ),
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                OutlinedTextField(
-                    value = code,
-                    onValueChange = { code = it },
-                    label = { Text(stringResource(R.string.course_code)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    label = { Text(stringResource(R.string.course_title)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = creditsText,
-                    onValueChange = { creditsText = it },
-                    label = { Text(stringResource(R.string.course_credits)) },
-                    isError = !creditsValid,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Text(
-                    text = stringResource(R.string.course_grade),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.inkSecondary,
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    FilterChip(
-                        selected = selectedGrade == null,
-                        onClick = { selectedGrade = null },
-                        label = { Text(stringResource(R.string.gpa_no_grade)) },
-                    )
-                    for (g in scale.grades) {
-                        FilterChip(
-                            selected = selectedGrade.equals(g.label, ignoreCase = true),
-                            onClick = { selectedGrade = g.label },
-                            label = { Text(g.label) },
-                        )
-                    }
-                }
-                Text(
-                    text = stringResource(R.string.gpa_in_gpa_label),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.inkSecondary,
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    for (mode in GPAMode.entries) {
-                        val labelRes = when (mode) {
-                            GPAMode.COUNTED -> R.string.gpa_mode_counted
-                            GPAMode.EXCLUDED -> R.string.gpa_mode_excluded
-                            GPAMode.PASS_FAIL -> R.string.gpa_mode_pass_fail
-                        }
-                        FilterChip(
-                            selected = gpaMode == mode,
-                            onClick = { gpaMode = mode },
-                            label = { Text(stringResource(labelRes)) },
-                        )
-                    }
-                }
-                Text(
-                    text = stringResource(R.string.gpa_mode_footer),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.inkMuted,
-                )
-                if (onDelete != null) {
-                    TextButton(onClick = { confirmDelete = true }) {
-                        Icon(Icons.Rounded.Delete, contentDescription = null, tint = colors.danger)
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(stringResource(R.string.course_delete), color = colors.danger)
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = (code.isNotBlank() || title.isNotBlank()) && creditsValid,
-                onClick = {
-                    val saved = Course(
-                        id = existingCourse?.id ?: UUID.randomUUID(),
-                        code = code.trim(),
-                        title = title.trim(),
-                        color = existingCourse?.color ?: CourseColor.entries[term.courses.size % CourseColor.entries.size],
-                        meetings = existingCourse?.meetings ?: emptyList(),
-                        credits = parsedCredits,
-                        grade = selectedGrade,
-                        gpaMode = gpaMode,
-                    )
-                    onSave(saved)
-                },
-            ) {
-                Text(stringResource(R.string.action_save))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.action_cancel))
-            }
-        },
-    )
-
-    if (confirmDelete && onDelete != null) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text(stringResource(R.string.course_delete_confirm)) },
-            text = if (existingCourse != null && existingCourse.meetings.isNotEmpty()) {
-                { Text(stringResource(R.string.gpa_course_delete_timetable_note)) }
-            } else {
-                null
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmDelete = false
-                        onDelete()
-                    },
-                ) {
-                    Text(stringResource(R.string.action_delete), color = colors.danger)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) {
                     Text(stringResource(R.string.action_cancel))
                 }
             },
@@ -1416,62 +643,6 @@ private fun ScalePickerDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.action_cancel))
-            }
-        },
-    )
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun AddHypotheticalCourseDialog(
-    scale: GradeScale,
-    onAdd: (Double, String) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var creditsText by remember { mutableStateOf("2") }
-    val countedGrades = remember(scale) { scale.grades.filter { it.points != null } }
-    var gradeLabel by remember(countedGrades) { mutableStateOf(countedGrades.firstOrNull()?.label ?: "") }
-    val parsedCredits = parseFinitePositiveDouble(creditsText)
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.gpa_add_credits)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = creditsText,
-                    onValueChange = { creditsText = it },
-                    label = { Text(stringResource(R.string.course_credits)) },
-                    isError = creditsText.isNotBlank() && parsedCredits == null,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    for (g in countedGrades) {
-                        FilterChip(
-                            selected = gradeLabel == g.label,
-                            onClick = { gradeLabel = g.label },
-                            label = { Text(g.label) },
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = parsedCredits != null && gradeLabel.isNotBlank(),
-                onClick = { if (parsedCredits != null) onAdd(parsedCredits, gradeLabel) },
-            ) {
-                Text(stringResource(R.string.action_add))
-            }
-        },
-        dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text(stringResource(R.string.action_cancel))
             }
@@ -1878,10 +1049,3 @@ private fun parseFiniteNonNegativeDouble(text: String): Double? =
 
 private fun parseFinitePositiveDouble(text: String): Double? =
     text.trim().toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 }
-
-private fun formatGpaCredits(value: Double): String =
-    if (value % 1.0 == 0.0) {
-        value.toInt().toString()
-    } else {
-        String.format(Locale.ROOT, "%.1f", value)
-    }
