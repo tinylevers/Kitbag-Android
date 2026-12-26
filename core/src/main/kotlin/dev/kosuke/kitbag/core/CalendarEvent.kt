@@ -113,7 +113,9 @@ data class CalendarEvent(
         val duration = end?.let { Duration.between(start, it) }
         val rule = recurrence
         if (rule == null) {
-            return if (start !in exceptions && start in window) {
+            // An all-day event of several days that is under way belongs to the window too, as on iOS.
+            val underWay = isAllDay && end != null && start < window.end && end > window.start
+            return if (start !in exceptions && (start in window || underWay)) {
                 listOf(Occurrence(this, start, end))
             } else {
                 emptyList()

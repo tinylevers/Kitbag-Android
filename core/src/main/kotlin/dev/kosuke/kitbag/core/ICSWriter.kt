@@ -63,11 +63,15 @@ object ICSWriter {
         return out.toString()
     }
 
+    /** How many weeks of classes to write for a term that has no end date, as on iOS. */
+    private const val WEEKS_WITHOUT_END_DATE = 16
+
     fun deadlines(
         deadlines: List<Deadline>,
         courseCode: (UUID?) -> String?,
         zone: ZoneId = ZoneId.systemDefault(),
         now: Instant = Instant.now(),
+        allDayTime: TimeOfDay = TimeOfDay.USUAL_REMINDER,
     ): String {
         val lines = ArrayList<String>()
         lines.add("BEGIN:VCALENDAR")
@@ -111,7 +115,7 @@ object ICSWriter {
             }
 
             if (!deadline.isDone) {
-                for (alertFire in deadline.alertDates(zone = zone)) {
+                for (alertFire in deadline.alertDates(defaultTime = allDayTime, zone = zone)) {
                     lines.add("BEGIN:VALARM")
                     lines.add("ACTION:DISPLAY")
                     lines.add("DESCRIPTION:${escape(deadline.title)}")
@@ -182,7 +186,7 @@ object ICSWriter {
                 val rrule = if (untilUtc != null) {
                     "RRULE:FREQ=WEEKLY;BYDAY=$byDay;UNTIL=$untilUtc"
                 } else {
-                    "RRULE:FREQ=WEEKLY;BYDAY=$byDay"
+                    "RRULE:FREQ=WEEKLY;BYDAY=$byDay;COUNT=${WEEKS_WITHOUT_END_DATE * meeting.days.size}"
                 }
                 lines.add(rrule)
                 lines.add("END:VEVENT")

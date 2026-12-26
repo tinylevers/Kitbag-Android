@@ -144,6 +144,19 @@ class CalendarFileTests {
             event.occurrences(wholeSeason, chicago).map { it.start.atZone(chicago).dayOfMonth }
 
         @Test
+        fun includesAnAllDayEventThatIsUnderWay() {
+            val text = ics(
+                "BEGIN:VEVENT", "UID:trip", "SUMMARY:Trip", "DTSTART;VALUE=DATE:20261019",
+                "DTEND;VALUE=DATE:20261023", "END:VEVENT",
+            )
+            val event = ICalendar.parse(text, defaultZone = chicago).first()
+            val during = InstantInterval(start = moment(10, 21, 9), end = moment(10, 30))
+            assertEquals(1, event.occurrences(during, chicago).size)
+            val after = InstantInterval(start = moment(10, 24), end = moment(10, 30))
+            assertTrue(event.occurrences(after, chicago).isEmpty())
+        }
+
+        @Test
         fun expandsAWeeklyRuleWithDaysUntilAndAnException() {
             val text = ics(
                 "BEGIN:VEVENT", "UID:w", "SUMMARY:Class", "DTSTART;TZID=America/Chicago:20261019T140000",
@@ -286,6 +299,34 @@ class CalendarFileTests {
             val done = sample().mapIndexed { i, d -> if (i == 0) d.copy(isDone = true) else d }
             val quiet = ICSWriter.deadlines(done, courseCode = { null }, zone = chicago, now = moment(10, 1))
             assertFalse(quiet.contains("BEGIN:VALARM"))
+        }
+
+        @Test
+        fun timesAlertsForAllDayDeadlinesAtTheChosenTime() {
+            val essay = Deadline(title = "Essay", date = LocalDate(2026, 10, 22), alerts = listOf(DeadlineAlert.days(1)))
+            val text = ICSWriter.deadlines(
+                listOf(essay),
+                courseCode = { null },
+                zone = chicago,
+                now = moment(10, 1),
+                allDayTime = TimeOfDay.of(18, 0),
+            )
+            assertTrue(text.contains("TRIGGER;VALUE=DATE-TIME:20261021T230000Z"))
+        }
+
+        @Test
+        fun stopsTheClassesOfATermWithoutAnEndDateAfterSixteenWeeks() {
+            val meeting = Meeting(
+                days = listOf(Weekday.MONDAY, Weekday.WEDNESDAY),
+                start = TimeOfDay.of(9, 0),
+                end = TimeOfDay.of(10, 0),
+            )
+            val term = Timetable(
+                startDate = LocalDate(2026, 9, 2),
+                courses = listOf(Course(code = "Z Z 376", meetings = listOf(meeting))),
+            )
+            val text = ICSWriter.classes(term = term, zone = chicago, now = moment(9, 1))
+            assertTrue(text.contains("RRULE:FREQ=WEEKLY;BYDAY=MO,WE;COUNT=32"))
         }
 
         @Test

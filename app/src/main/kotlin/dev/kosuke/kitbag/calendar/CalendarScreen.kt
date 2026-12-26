@@ -304,6 +304,7 @@ fun CalendarScreen(
                     courseCode = { id -> id?.let { codesSnapshot[it] } },
                     zone = zone,
                     now = now,
+                    allDayTime = preferences.allDayTime,
                 )
                 ShareHelper.writeUriBytes(context, uri, icsText.toByteArray(Charsets.UTF_8))
             }
