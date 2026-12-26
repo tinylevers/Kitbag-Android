@@ -1,5 +1,7 @@
 package dev.kosuke.kitbag.gpa
 
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -87,6 +89,7 @@ internal val GradeScale.topPoints: Double get() = grades.mapNotNull { it.points 
 internal val GradeScale.countedGrades: List<String> get() = grades.filter { it.points != null }.map { it.label }
 
 /** The GPA of every term that counts, large, with a bar showing how near the top of the scale it is. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun CumulativeCard(result: GPA.Result?, earnedCredits: Double, top: Double) {
     val colors = LocalKitbagColors.current
@@ -118,12 +121,16 @@ internal fun CumulativeCard(result: GPA.Result?, earnedCredits: Double, top: Dou
                             .background(colors.accent, CircleShape),
                     )
                 }
-                Row(modifier = Modifier.fillMaxWidth()) {
+                // One under the other when large text leaves no room for both.
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
                     Text(
                         text = stringResource(R.string.gpa_credits_counted_fmt, gpaText(result.credits)),
                         fontSize = 13.sp,
                         color = colors.inkSecondary,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.padding(end = 12.dp),
                     )
                     Text(
                         text = stringResource(R.string.gpa_credits_earned_fmt, gpaText(earnedCredits)),
