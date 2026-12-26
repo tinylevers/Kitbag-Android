@@ -1,13 +1,17 @@
 package dev.kosuke.kitbag
 
+import android.Manifest
 import android.app.Application
 import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.ColorDrawable
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -34,6 +38,12 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.kosuke.kitbag.calendar.AndroidReminderAlarmBackend
+import dev.kosuke.kitbag.calendar.ReminderRefresh
+import dev.kosuke.kitbag.core.DeadlineBook
+import dev.kosuke.kitbag.core.NotificationPlanner
+import dev.kosuke.kitbag.core.NotificationPreferences
+import dev.kosuke.kitbag.core.TimetableLibrary
 import dev.kosuke.kitbag.backup.BackupFolderStore
 import dev.kosuke.kitbag.backup.BackupManager
 import dev.kosuke.kitbag.backup.DailyBackupRunner
@@ -144,6 +154,11 @@ class KitbagViewModel(application: Application) : AndroidViewModel(application) 
 
     private var lastKnownLocaleTag: String = Locale.getDefault().toLanguageTag()
 
+    private val _askNotificationAccess = MutableStateFlow(false)
+
+    /** True when there is a reminder to deliver, notifications are not allowed yet, and the user was never asked. */
+    val askNotificationAccess: StateFlow<Boolean> = _askNotificationAccess.asStateFlow()
+
     init {
         viewModelScope.launch(Dispatchers.IO) {
             combine(
@@ -159,7 +174,11 @@ class KitbagViewModel(application: Application) : AndroidViewModel(application) 
                     preferences = prefs,
                     courseCode = { id -> id?.let { timetableStore.course(it)?.code } },
                 )
+                _askNotificationAccess.value = wantsNotificationAccess(library, book, prefs)
             }
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            ReminderRefresh.scheduleDaily(getApplication())
         }
         viewModelScope.launch(Dispatchers.IO) {
             timetableStore.library.drop(1).collect {
@@ -179,14 +198,35 @@ class KitbagViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun syncReminders() {
-        viewModelScope.launch(Dispatchers.IO) {
-            reminderScheduler.sync(
-                deadlines = deadlineStore.book.value,
-                library = timetableStore.library.value,
-                preferences = notificationPreferencesStore.preferences.value,
-                courseCode = { id -> id?.let { timetableStore.course(it)?.code } },
-            )
-        }
+        viewModelScope.launch(Dispatchers.IO) { syncRemindersNow() }
+    }
+
+    private fun syncRemindersNow() {
+        reminderScheduler.sync(
+            deadlines = deadlineStore.book.value,
+            library = timetableStore.library.value,
+            preferences = notificationPreferencesStore.preferences.value,
+            courseCode = { id -> id?.let { timetableStore.course(it)?.code } },
+        )
+    }
+
+    private fun wantsNotificationAccess(
+        library: TimetableLibrary,
+        book: DeadlineBook,
+        preferences: NotificationPreferences,
+    ): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
+        if (AndroidReminderAlarmBackend.canPostNotifications(getApplication())) return false
+        if (keyValueStore.getBoolean(KEY_NOTIFICATION_ACCESS_ASKED)) return false
+        val now = Instant.now()
+        val zone = ZoneId.systemDefault()
+        return NotificationPlanner.deadlineReminders(book, preferences, now, zone, limit = 1).isNotEmpty() ||
+            NotificationPlanner.classReminders(library, preferences, now, zone, limit = 1).isNotEmpty()
+    }
+
+    fun markNotificationAccessAsked() {
+        keyValueStore.putBoolean(KEY_NOTIFICATION_ACCESS_ASKED, true)
+        _askNotificationAccess.value = false
     }
 
     fun refreshWidgets() {
@@ -202,10 +242,9 @@ class KitbagViewModel(application: Application) : AndroidViewModel(application) 
         if (localeTagChanged) {
             lastKnownLocaleTag = currentLocaleTag
         }
-        if (choiceChanged) {
-            syncReminders()
-        }
         if (choiceChanged || localeTagChanged) {
+            AndroidReminderAlarmBackend.ensureChannel(getApplication())
+            syncReminders()
             refreshWidgets()
         }
     }
@@ -228,6 +267,8 @@ class KitbagViewModel(application: Application) : AndroidViewModel(application) 
             deadlineStore.reload()
             notificationPreferencesStore.reload()
             backupFolderStore.reload()
+            // Notification access may have been changed in the system settings while the app was away.
+            syncRemindersNow()
             if (runDailyBackupAfter) {
                 runDailyBackupIfDueLocked()
             }
@@ -364,6 +405,7 @@ class KitbagViewModel(application: Application) : AndroidViewModel(application) 
     companion object {
         private const val PREFS_NAME = "kitbag_preferences"
         private const val EXTRA_INTENT_CONSUMED = "dev.kosuke.kitbag.extra.INTENT_CONSUMED"
+        private const val KEY_NOTIFICATION_ACCESS_ASKED = "kitbag.reminders.accessAsked"
     }
 }
 
@@ -389,6 +431,17 @@ class MainActivity : AppCompatActivity() {
             val initialNoteId by vm.initialNoteId.collectAsState()
             val incomingBackup by vm.incomingBackup.collectAsState()
             val openBackupToken by vm.openBackupToken.collectAsState()
+            val askNotificationAccess by vm.askNotificationAccess.collectAsState()
+            val notificationPermission = rememberLauncherForActivityResult(
+                ActivityResultContracts.RequestPermission(),
+            ) { vm.syncReminders() }
+
+            LaunchedEffect(askNotificationAccess) {
+                if (askNotificationAccess && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    vm.markNotificationAccessAsked()
+                    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
 
             LaunchedEffect(Unit) {
                 vm.syncLocaleAndWidgets()

@@ -65,6 +65,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import dev.kosuke.kitbag.support.openNotificationSettings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -1342,6 +1344,14 @@ private fun DeadlineEditorDialog(
     onDismiss: () -> Unit,
 ) {
     val colors = LocalKitbagColors.current
+    val context = LocalContext.current
+    var notificationsAllowed by remember {
+        mutableStateOf(AndroidReminderAlarmBackend.canPostNotifications(context))
+    }
+    LifecycleResumeEffect(Unit) {
+        notificationsAllowed = AndroidReminderAlarmBackend.canPostNotifications(context)
+        onPauseOrDispose {}
+    }
     var title by remember { mutableStateOf(existing?.title ?: "") }
     var kind by remember { mutableStateOf(existing?.kind ?: DeadlineKind.ASSIGNMENT) }
     var courseId by remember { mutableStateOf(existing?.courseID) }
@@ -1565,6 +1575,15 @@ private fun DeadlineEditorDialog(
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.warning,
                     )
+                } else if (!notificationsAllowed && alerts.isNotEmpty()) {
+                    Text(
+                        text = stringResource(R.string.deadline_notifications_off_notice),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.warning,
+                    )
+                    TextButton(onClick = { openNotificationSettings(context) }) {
+                        Text(stringResource(R.string.action_open_settings))
+                    }
                 }
 
                 if (alerts.isEmpty()) {

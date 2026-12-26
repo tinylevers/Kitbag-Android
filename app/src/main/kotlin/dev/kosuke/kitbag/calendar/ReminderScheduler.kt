@@ -8,10 +8,8 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
-import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import dev.kosuke.kitbag.R
@@ -27,6 +25,7 @@ import dev.kosuke.kitbag.core.TimeOfDay
 import dev.kosuke.kitbag.core.TimetableLibrary
 import dev.kosuke.kitbag.core.UuidSerializer
 import dev.kosuke.kitbag.support.AppFiles
+import dev.kosuke.kitbag.support.inAppLanguage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -40,7 +39,6 @@ import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
-import java.util.Locale
 import java.util.UUID
 
 /**
@@ -123,32 +121,12 @@ object DefaultReminderStringProvider : ReminderStringProvider {
 }
 
 class ContextReminderStringProvider(
-    private val context: Context,
-    private val prefsName: String = "kitbag_preferences",
+    context: Context,
 ) : ReminderStringProvider {
     private val appContext = context.applicationContext
 
-    private fun localizedContext(): Context {
-        val storedRaw = runCatching {
-            appContext.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
-                .getString("kitbag.language", null)
-        }.getOrNull()
-        val tag = when (storedRaw) {
-            "en", "ja" -> storedRaw
-            "system" -> null
-            else -> runCatching {
-                val locales = AppCompatDelegate.getApplicationLocales()
-                if (!locales.isEmpty) locales[0]?.toLanguageTag() else null
-            }.getOrNull()
-        } ?: return appContext
-        val config = Configuration(appContext.resources.configuration).apply {
-            setLocale(Locale.forLanguageTag(tag))
-        }
-        return appContext.createConfigurationContext(config)
-    }
-
     override fun deadlineKindLabel(kind: DeadlineKind): String {
-        val ctx = localizedContext()
+        val ctx = appContext.inAppLanguage()
         return when (kind) {
             DeadlineKind.ASSIGNMENT -> ctx.getString(R.string.deadline_kind_assignment)
             DeadlineKind.EXAM -> ctx.getString(R.string.deadline_kind_exam)
@@ -160,17 +138,17 @@ class ContextReminderStringProvider(
 
     override fun dueBody(dateText: String, timeText: String?): String {
         val whenText = if (timeText != null) "$dateText · $timeText" else dateText
-        return localizedContext().getString(R.string.notification_due_fmt, whenText)
+        return appContext.inAppLanguage().getString(R.string.notification_due_fmt, whenText)
     }
 
     override fun followUpTitle(title: String): String =
-        localizedContext().getString(R.string.notification_followup_title_fmt, title)
+        appContext.inAppLanguage().getString(R.string.notification_followup_title_fmt, title)
 
     override fun followUpBody(dueText: String): String =
-        localizedContext().getString(R.string.notification_followup_body_fmt, dueText)
+        appContext.inAppLanguage().getString(R.string.notification_followup_body_fmt, dueText)
 
     override fun classTitle(courseLabel: String, leadMinutes: Int): String =
-        localizedContext().getString(R.string.notification_class_title_fmt, courseLabel, leadMinutes)
+        appContext.inAppLanguage().getString(R.string.notification_class_title_fmt, courseLabel, leadMinutes)
 }
 
 /**
@@ -198,12 +176,22 @@ class AndroidReminderAlarmBackend(
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        // An inexact alarm may arrive up to an hour late, which is useless for "class starts in 10 minutes".
+        val exactAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
         try {
-            alarmManager.setAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                reminder.fireEpochMillis,
-                pendingIntent,
-            )
+            if (exactAllowed) {
+                alarmManager.setExactAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    reminder.fireEpochMillis,
+                    pendingIntent,
+                )
+            } else {
+                alarmManager.setAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    reminder.fireEpochMillis,
+                    pendingIntent,
+                )
+            }
         } catch (_: SecurityException) {
             // Do not crash if the system restricts background alarms unexpectedly.
         }
@@ -263,13 +251,15 @@ class AndroidReminderAlarmBackend(
             } catch (_: RuntimeException) {
                 null
             } ?: return
-            if (nm.getNotificationChannel(CHANNEL_ID) != null) return
+            // Creating an existing channel again only updates its name and description, so this keeps both in the
+            // app's current language.
+            val localized = context.inAppLanguage()
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                context.getString(R.string.reminders_channel_name),
+                localized.getString(R.string.reminders_channel_name),
                 NotificationManager.IMPORTANCE_DEFAULT,
             ).apply {
-                description = context.getString(R.string.reminders_channel_desc)
+                description = localized.getString(R.string.reminders_channel_desc)
             }
             nm.createNotificationChannel(channel)
         }

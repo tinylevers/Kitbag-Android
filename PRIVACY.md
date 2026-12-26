@@ -23,7 +23,8 @@ Kitbag has no account, no analytics, no advertising, and no server of its own. N
 ## Permissions
 
 - **Location**: none.
-- **Notifications** (`POST_NOTIFICATIONS`, optional): requested only when you enable deadline or class reminders.
+- **Notifications** (`POST_NOTIFICATIONS`, optional): requested when there is a first deadline or class reminder to deliver, or when you turn reminders on.
+- **Alarms** (`USE_EXACT_ALARM`; `SCHEDULE_EXACT_ALARM` on Android 12): so reminders arrive at the chosen time.
 - **Photos / Files**: accessed solely via Android's system Photo Picker and Storage Access Framework (only the items you explicitly select).
 
 ## Questions

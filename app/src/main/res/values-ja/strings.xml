@@ -371,7 +371,6 @@
     <string name="reminders_channel_name">Kitbag リマインダ</string>
     <string name="reminders_channel_desc">端末内で予約された締切・授業のリマインダ通知．</string>
     <string name="notification_action_done">完了</string>
-    <string name="notification_action_snooze_10">10分後</string>
     <string name="notification_action_snooze_60">1時間後</string>
     <string name="notification_action_tomorrow">明日</string>
     <string name="notification_due_fmt">締切: %1$s</string>
@@ -593,4 +592,6 @@
     <string name="timetable_share_pdf">他のアプリで共有</string>
     <string name="timetable_save_to_device">端末に保存</string>
     <string name="calendar_month_year_pattern">yyyy年M月</string>
+    <string name="deadline_notifications_off_notice">通知がオフのため，知らせは表示されません．</string>
+    <string name="action_open_settings">設定を開く</string>
 </resources>

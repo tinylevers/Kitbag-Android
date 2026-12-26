@@ -44,6 +44,7 @@ import androidx.glance.semantics.semantics
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
+import dev.kosuke.kitbag.support.inAppLanguage
 import dev.kosuke.kitbag.MainActivity
 import dev.kosuke.kitbag.R
 import dev.kosuke.kitbag.calendar.DeadlineStore
@@ -77,7 +78,7 @@ class DeadlinesWidget : GlanceAppWidget() {
                 zone = ZoneId.systemDefault(),
                 maxItems = 6,
             )
-            snap to widgetLocalizedContext(context)
+            snap to context.inAppLanguage()
         }
         val openCalendarIntent = Intent(context, MainActivity::class.java).apply {
             action = ACTION_OPEN_CALENDAR

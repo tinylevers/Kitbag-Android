@@ -35,6 +35,7 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
+import dev.kosuke.kitbag.support.inAppLanguage
 import dev.kosuke.kitbag.MainActivity
 import dev.kosuke.kitbag.R
 import dev.kosuke.kitbag.timetable.TimetableStore
@@ -61,7 +62,7 @@ class TimetableWidget : GlanceAppWidget() {
                 now = Instant.now(),
                 zone = ZoneId.systemDefault(),
             )
-            snap to widgetLocalizedContext(context)
+            snap to context.inAppLanguage()
         }
         val openIntent = Intent(context, MainActivity::class.java).apply {
             action = ACTION_OPEN_TIMETABLE

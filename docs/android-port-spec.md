@@ -39,7 +39,7 @@ Port from [`Sources/KitbagCore/`](https://github.com/tinylevers/Kitbag/tree/main
 
 ### K1-4: `:app` Calendar/Subscriptions, Actionable Reminders, Markdown Notes & Open-Meteo Weather
 - `CalendarScreen`: month page + upcoming list, deadline editor with multiple alerts, `.ics` import preview & export, Canvas/Google calendar subscription (secret URLs encrypted via Android Keystore AES-GCM, ephemeral cache-free OkHttp requests routed through `DataUseStore`).
-- Reminders: `AlarmManager` / `WorkManager` + `NotificationCompat` with **Done / Snooze 10m / Snooze 1h / Tomorrow** `BroadcastReceiver` actions + "Scheduled on this device" inspector.
+- Reminders: `AlarmManager` / `WorkManager` + `NotificationCompat` with **Done / Snooze 1h / Tomorrow** (Android shows at most three actions) `BroadcastReceiver` actions + "Scheduled on this device" inspector.
 - `NotesScreen`: live-styled Markdown editor safe for Japanese IME composition, scrolling format toolbar above keyboard, Photo Picker + SAF file attachments, search/pin/course filter.
 - `WeatherScreen` & `WeatherDetail`: Open-Meteo fetch + `weather-v3.json` cache via `DataUseStore`, day strip, draggable Compose Canvas hourly chart, 12-measure hourly table, metric detail view, named place picker (no location permission), Open-Meteo CC BY 4.0 credit.
 

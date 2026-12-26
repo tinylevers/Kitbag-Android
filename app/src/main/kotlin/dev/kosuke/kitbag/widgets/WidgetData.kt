@@ -1,8 +1,5 @@
 package dev.kosuke.kitbag.widgets
 
-import android.content.Context
-import android.content.res.Configuration
-import androidx.appcompat.app.AppCompatDelegate
 import dev.kosuke.kitbag.calendar.DeadlineStore
 import dev.kosuke.kitbag.core.CourseColor
 import dev.kosuke.kitbag.core.Deadline
@@ -13,7 +10,6 @@ import dev.kosuke.kitbag.core.TimeOfDay
 import dev.kosuke.kitbag.core.Timetable
 import dev.kosuke.kitbag.core.TimetableLibrary
 import dev.kosuke.kitbag.core.Weekday
-import dev.kosuke.kitbag.settings.LanguageStore
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
@@ -279,24 +275,4 @@ internal fun CourseColor.widgetColorHex(): Long = when (this) {
     CourseColor.BUTTER -> 0xFFC4921AL
     CourseColor.SKY -> 0xFF2C83B8L
     CourseColor.SAGE -> 0xFF4F8E54L
-}
-
-internal fun widgetLocalizedContext(context: Context): Context {
-    val appContext = context.applicationContext
-    val storedRaw = runCatching {
-        appContext.getSharedPreferences("kitbag_preferences", Context.MODE_PRIVATE)
-            .getString(LanguageStore.KEY_LANGUAGE, null)
-    }.getOrNull()
-    val tag = when (storedRaw) {
-        "en", "ja" -> storedRaw
-        "system" -> null
-        else -> runCatching {
-            val locales = AppCompatDelegate.getApplicationLocales()
-            if (!locales.isEmpty) locales[0]?.toLanguageTag() else null
-        }.getOrNull()
-    } ?: return appContext
-    val config = Configuration(appContext.resources.configuration).apply {
-        setLocale(Locale.forLanguageTag(tag))
-    }
-    return appContext.createConfigurationContext(config)
 }

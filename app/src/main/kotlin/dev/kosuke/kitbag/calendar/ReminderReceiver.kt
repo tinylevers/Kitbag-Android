@@ -10,6 +10,7 @@ import androidx.core.app.NotificationManagerCompat
 import dev.kosuke.kitbag.MainActivity
 import dev.kosuke.kitbag.R
 import dev.kosuke.kitbag.support.SharedPreferencesKeyValueStore
+import dev.kosuke.kitbag.support.inAppLanguage
 import dev.kosuke.kitbag.timetable.TimetableStore
 import dev.kosuke.kitbag.widgets.WidgetUpdater
 import kotlinx.coroutines.CoroutineScope
@@ -21,8 +22,8 @@ import kotlinx.coroutines.sync.withLock
 import java.util.UUID
 
 /**
- * Receives alarm fires, notification action button clicks (Done / Snooze 10m / Snooze 1h / Tomorrow),
- * and device boot / clock / timezone broadcasts to keep local reminders synchronized.
+ * Receives alarm fires, notification action button clicks (Done / Snooze 1h / Tomorrow),
+ * and device boot / clock / timezone / language / update broadcasts to keep local reminders synchronized.
  */
 class ReminderReceiver : BroadcastReceiver() {
 
@@ -35,6 +36,8 @@ class ReminderReceiver : BroadcastReceiver() {
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_TIME_CHANGED,
             Intent.ACTION_TIMEZONE_CHANGED,
+            Intent.ACTION_LOCALE_CHANGED,
+            Intent.ACTION_MY_PACKAGE_REPLACED,
             -> resyncAll(appContext)
         }
     }
@@ -69,7 +72,7 @@ class ReminderReceiver : BroadcastReceiver() {
 
             val builder = NotificationCompat.Builder(context, AndroidReminderAlarmBackend.CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_launcher_foreground)
-                .setContentTitle(title.ifBlank { context.getString(R.string.reminders_title) })
+                .setContentTitle(title.ifBlank { context.inAppLanguage().getString(R.string.reminders_title) })
                 .setContentText(contentText)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(contentText))
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
@@ -77,9 +80,9 @@ class ReminderReceiver : BroadcastReceiver() {
                 .setContentIntent(contentPendingIntent)
 
             if (kindName == PendingReminder.Kind.DEADLINE.name && deadlineId != null) {
+                // Android shows at most three actions on a notification.
                 val actions = listOf(
                     DeadlineAction.DONE to R.string.notification_action_done,
-                    DeadlineAction.SNOOZE_10M to R.string.notification_action_snooze_10,
                     DeadlineAction.SNOOZE_1H to R.string.notification_action_snooze_60,
                     DeadlineAction.REMIND_TOMORROW to R.string.notification_action_tomorrow,
                 )
@@ -109,7 +112,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     )
                     builder.addAction(
                         0,
-                        context.getString(labelRes),
+                        context.inAppLanguage().getString(labelRes),
                         actionPendingIntent,
                     )
                 }
@@ -128,6 +131,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 receiverMutex.withLock {
                     ReminderScheduler.forContext(context).removeFired(reminderId)
                 }
+                ReminderRefresh.fromDisk(context)
             } catch (_: Exception) {
                 // Prevent background receiver exceptions from crashing the app process.
             } finally {
@@ -194,22 +198,8 @@ class ReminderReceiver : BroadcastReceiver() {
         val pendingResult = goAsync()
         receiverScope.launch {
             try {
-                receiverMutex.withLock {
-                    val kv = SharedPreferencesKeyValueStore(
-                        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE),
-                    )
-                    val prefsStore = NotificationPreferencesStore(kv)
-                    val deadlineStore = DeadlineStore.forContext(context)
-                    val timetableStore = TimetableStore.forContext(context)
-                    val scheduler = ReminderScheduler.forContext(context)
-                    scheduler.sync(
-                        deadlines = deadlineStore.book.value,
-                        library = timetableStore.library.value,
-                        preferences = prefsStore.preferences.value,
-                        courseCode = { id -> id?.let { timetableStore.course(it)?.code } },
-                    )
-                    WidgetUpdater.refreshAll(context)
-                }
+                ReminderRefresh.fromDisk(context)
+                WidgetUpdater.refreshAll(context)
             } catch (_: Exception) {
                 // Prevent background receiver exceptions from crashing the app process.
             } finally {
