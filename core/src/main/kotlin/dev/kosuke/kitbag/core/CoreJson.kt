@@ -22,18 +22,20 @@ import kotlinx.serialization.json.intOrNull
 import java.time.Instant
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 import java.util.UUID
 
 /**
- * Serializer for [Instant] encoding as ISO-8601 UTC strings (e.g. "2026-10-18T00:00:00Z").
+ * Serializer for [Instant] encoding as ISO-8601 UTC strings (e.g. "2026-10-18T00:00:00Z"). Fractions of a second are
+ * dropped on writing, because the iOS app's decoder does not read them; they are still accepted on reading.
  */
 object IsoInstantSerializer : KSerializer<Instant> {
     override val descriptor: SerialDescriptor =
         PrimitiveSerialDescriptor("Instant", PrimitiveKind.STRING)
 
     override fun serialize(encoder: Encoder, value: Instant) {
-        encoder.encodeString(DateTimeFormatter.ISO_INSTANT.format(value))
+        encoder.encodeString(DateTimeFormatter.ISO_INSTANT.format(value.truncatedTo(ChronoUnit.SECONDS)))
     }
 
     override fun deserialize(decoder: Decoder): Instant {

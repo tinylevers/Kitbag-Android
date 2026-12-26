@@ -1,0 +1,68 @@
+{
+  "courses" : [
+    {
+      "code" : "A B 101",
+      "color" : "mint",
+      "credits" : 3,
+      "grade" : "AB",
+      "id" : "00000000-0000-4000-8000-000000000021",
+      "meetings" : [
+        {
+          "days" : [
+            "monday",
+            "wednesday"
+          ],
+          "end" : "10:45",
+          "id" : "00000000-0000-4000-8000-000000000011",
+          "instructor" : "R. Sample",
+          "kind" : "LEC",
+          "location" : "Room 100, Example Hall",
+          "section" : "001",
+          "start" : "9:55"
+        },
+        {
+          "days" : [
+            "friday"
+          ],
+          "end" : "15:15",
+          "id" : "00000000-0000-4000-8000-000000000012",
+          "instructor" : "",
+          "kind" : "LAB",
+          "location" : "Lab 2",
+          "section" : "301",
+          "start" : "13:20"
+        }
+      ],
+      "title" : "Introduction to Examples"
+    },
+    {
+      "code" : "C D 210",
+      "color" : "rose",
+      "credits" : 4,
+      "gpaMode" : "excluded",
+      "id" : "00000000-0000-4000-8000-000000000022",
+      "meetings" : [
+        {
+          "days" : [
+            "saturday"
+          ],
+          "end" : "11:00",
+          "id" : "00000000-0000-4000-8000-000000000013",
+          "instructor" : "",
+          "kind" : "",
+          "location" : "",
+          "section" : "",
+          "start" : "10:00"
+        }
+      ],
+      "title" : "例の解析"
+    }
+  ],
+  "endDate" : "2026-12-11",
+  "id" : "00000000-0000-4000-8000-000000000001",
+  "season" : "fall",
+  "startDate" : "2026-09-02",
+  "title" : "2026 Fall Semester Timetable (Example University)",
+  "version" : 2,
+  "year" : 2026
+}

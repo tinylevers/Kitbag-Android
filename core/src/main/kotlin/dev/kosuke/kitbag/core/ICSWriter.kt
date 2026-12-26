@@ -14,7 +14,7 @@ import java.util.UUID
  * timetable classes with UTF-8 code-point safe 75-byte CRLF line folding.
  */
 object ICSWriter {
-    private const val MAX_OCTETS = 75
+    private const val MAX_OCTETS = 74
     private val UTC_FORMATTER: DateTimeFormatter =
         DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'", Locale.ROOT).withZone(ZoneOffset.UTC)
     private val LOCAL_FORMATTER: DateTimeFormatter =
@@ -76,43 +76,33 @@ object ICSWriter {
         val lines = ArrayList<String>()
         lines.add("BEGIN:VCALENDAR")
         lines.add("VERSION:2.0")
-        lines.add("PRODID:-//Kitbag//Kitbag//EN")
+        lines.add("PRODID:-//Kosuke Satake//Kitbag//EN")
         lines.add("CALSCALE:GREGORIAN")
 
         val dtStamp = UTC_FORMATTER.format(now)
         for (deadline in deadlines) {
             lines.add("BEGIN:VEVENT")
-            lines.add("UID:${deadline.sourceUID ?: deadline.id.toString().uppercase(Locale.ROOT)}")
+            lines.add("UID:${deadline.id.toString().uppercase(Locale.ROOT)}@kitbag")
             lines.add("DTSTAMP:$dtStamp")
+            lines.add("SUMMARY:${escape(deadline.title)}")
 
             val time = deadline.time
             if (time != null) {
-                val startZdt = zonedDateTime(deadline.date, time, zone)
-                lines.add("DTSTART;TZID=${zone.id}:${LOCAL_FORMATTER.format(startZdt)}")
-                lines.add("DTEND;TZID=${zone.id}:${LOCAL_FORMATTER.format(startZdt.plusMinutes(30))}")
+                val start = zonedDateTime(deadline.date, time, zone)
+                lines.add("DTSTART;TZID=${zone.id}:${LOCAL_FORMATTER.format(start)}")
+                lines.add("DTEND;TZID=${zone.id}:${LOCAL_FORMATTER.format(start.plusMinutes(30))}")
             } else {
                 lines.add("DTSTART;VALUE=DATE:${DATE_FORMATTER.format(deadline.date.toJavaLocalDate())}")
                 lines.add("DTEND;VALUE=DATE:${DATE_FORMATTER.format(deadline.date.addingDays(1).toJavaLocalDate())}")
             }
 
-            lines.add("SUMMARY:${escape(deadline.title.trim())}")
-
-            val code = courseCode(deadline.courseID)?.takeIf { it.isNotBlank() }
-            val descriptionParts = listOfNotNull(
-                code,
-                deadline.note.takeIf { it.isNotEmpty() },
-            )
-            if (descriptionParts.isNotEmpty()) {
-                lines.add("DESCRIPTION:${escape(descriptionParts.joinToString("\n"))}")
-            }
-
+            val code = deadline.courseID?.let(courseCode)
+            val description = listOfNotNull(code, deadline.note).filter { it.isNotEmpty() }.joinToString("\n")
+            if (description.isNotEmpty()) lines.add("DESCRIPTION:${escape(description)}")
+            lines.add("CATEGORIES:${deadline.kind.rawValue.uppercase(Locale.ROOT)}")
             lines.add("X-KITBAG-KIND:${deadline.kind.rawValue}")
-            if (code != null) {
-                lines.add("X-KITBAG-COURSE:${escape(code)}")
-            }
-            if (deadline.isDone) {
-                lines.add("X-KITBAG-DONE:1")
-            }
+            if (code != null) lines.add("X-KITBAG-COURSE:${escape(code)}")
+            if (deadline.isDone) lines.add("X-KITBAG-DONE:TRUE")
 
             if (!deadline.isDone) {
                 for (alertFire in deadline.alertDates(defaultTime = allDayTime, zone = zone)) {
@@ -123,7 +113,6 @@ object ICSWriter {
                     lines.add("END:VALARM")
                 }
             }
-
             lines.add("END:VEVENT")
         }
 
@@ -139,56 +128,43 @@ object ICSWriter {
         val lines = ArrayList<String>()
         lines.add("BEGIN:VCALENDAR")
         lines.add("VERSION:2.0")
-        lines.add("PRODID:-//Kitbag//Kitbag//EN")
+        lines.add("PRODID:-//Kosuke Satake//Kitbag//EN")
         lines.add("CALSCALE:GREGORIAN")
 
         val dtStamp = UTC_FORMATTER.format(now)
         val anchorStart = term.startDate ?: LocalDate.from(now, zone)
+        // The last minute of the last day.
         val untilUtc = term.endDate?.let { endDay ->
-            val endInstant = endDay.addingDays(1).atStartOfDay(zone).minusSeconds(1)
-            UTC_FORMATTER.format(endInstant)
+            UTC_FORMATTER.format(endDay.atStartOfDay(zone).plusSeconds((24 * 60 - 1) * 60L))
         }
 
         for (course in term.courses) {
             for (meeting in course.meetings) {
                 if (meeting.days.isEmpty()) continue
                 val firstDay = findFirstDay(anchorStart, term.endDate, meeting.days) ?: continue
-
-                val startZdt = zonedDateTime(firstDay, meeting.start, zone)
-                val endZdt = zonedDateTime(firstDay, meeting.end, zone)
+                val start = zonedDateTime(firstDay, meeting.start, zone)
+                val end = zonedDateTime(firstDay, meeting.end, zone)
+                val byDay = meeting.days.joinToString(",") { icsWeekday(it) }
+                val rule = if (untilUtc != null) {
+                    "FREQ=WEEKLY;BYDAY=$byDay;UNTIL=$untilUtc"
+                } else {
+                    "FREQ=WEEKLY;BYDAY=$byDay;COUNT=${WEEKS_WITHOUT_END_DATE * meeting.days.size}"
+                }
 
                 lines.add("BEGIN:VEVENT")
-                lines.add("UID:${meeting.id.toString().uppercase(Locale.ROOT)}")
-                lines.add("DTSTAMP:$dtStamp")
-                lines.add("DTSTART;TZID=${zone.id}:${LOCAL_FORMATTER.format(startZdt)}")
-                lines.add("DTEND;TZID=${zone.id}:${LOCAL_FORMATTER.format(endZdt)}")
-
-                val summary = if (meeting.label.isNotEmpty()) {
-                    if (course.code.isNotEmpty()) "${course.code} \u00B7 ${meeting.label}" else meeting.label
-                } else {
-                    course.code.ifEmpty { course.title }
-                }
-                lines.add("SUMMARY:${escape(summary)}")
-
-                if (meeting.location.isNotEmpty()) {
-                    lines.add("LOCATION:${escape(meeting.location)}")
-                }
-
-                val descParts = listOfNotNull(
-                    course.title.takeIf { it.isNotEmpty() },
-                    meeting.instructor.takeIf { it.isNotEmpty() },
+                lines.add(
+                    "UID:${course.id.toString().uppercase(Locale.ROOT)}-" +
+                        "${meeting.id.toString().uppercase(Locale.ROOT)}@kitbag",
                 )
-                if (descParts.isNotEmpty()) {
-                    lines.add("DESCRIPTION:${escape(descParts.joinToString("\n"))}")
-                }
-
-                val byDay = meeting.days.joinToString(",") { icsWeekday(it) }
-                val rrule = if (untilUtc != null) {
-                    "RRULE:FREQ=WEEKLY;BYDAY=$byDay;UNTIL=$untilUtc"
-                } else {
-                    "RRULE:FREQ=WEEKLY;BYDAY=$byDay;COUNT=${WEEKS_WITHOUT_END_DATE * meeting.days.size}"
-                }
-                lines.add(rrule)
+                lines.add("DTSTAMP:$dtStamp")
+                val summary = listOf(course.code, meeting.label).filter { it.isNotEmpty() }.joinToString(" \u00B7 ")
+                lines.add("SUMMARY:${escape(summary)}")
+                lines.add("DTSTART;TZID=${zone.id}:${LOCAL_FORMATTER.format(start)}")
+                lines.add("DTEND;TZID=${zone.id}:${LOCAL_FORMATTER.format(end)}")
+                lines.add("RRULE:$rule")
+                if (meeting.location.isNotEmpty()) lines.add("LOCATION:${escape(meeting.location)}")
+                val description = listOf(course.title, meeting.instructor).filter { it.isNotEmpty() }.joinToString("\n")
+                if (description.isNotEmpty()) lines.add("DESCRIPTION:${escape(description)}")
                 lines.add("END:VEVENT")
             }
         }

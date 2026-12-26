@@ -495,10 +495,11 @@ private fun connectionLabel(connection: Connection): String = when (connection) 
 @Composable
 private fun refreshChoiceLabel(choice: RefreshChoice): String = when (choice) {
     RefreshChoice.AUTOMATIC -> stringResource(R.string.data_use_choice_automatic)
+    RefreshChoice.EVERY_15_MINUTES -> stringResource(R.string.data_use_choice_every_15_minutes)
+    RefreshChoice.EVERY_30_MINUTES -> stringResource(R.string.data_use_choice_every_30_minutes)
     RefreshChoice.EVERY_HOUR -> stringResource(R.string.data_use_choice_every_hour)
     RefreshChoice.EVERY_3_HOURS -> stringResource(R.string.data_use_choice_every_3_hours)
     RefreshChoice.EVERY_6_HOURS -> stringResource(R.string.data_use_choice_every_6_hours)
-    RefreshChoice.EVERY_12_HOURS -> stringResource(R.string.data_use_choice_every_12_hours)
     RefreshChoice.MANUAL -> stringResource(R.string.data_use_choice_manual)
     RefreshChoice.NOT_ON_MOBILE -> stringResource(R.string.data_use_choice_not_on_mobile)
 }

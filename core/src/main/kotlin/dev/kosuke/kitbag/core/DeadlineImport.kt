@@ -9,46 +9,28 @@ import java.util.UUID
  * course code matching, and idempotent re-import merging.
  */
 object DeadlineImport {
-    private val QUIZ_ENGLISH = Regex("\\b(quiz|quizzes)\\b")
-    private val EXAM_ENGLISH = Regex("\\b(exam|exams|midterm|midterms|final|finals|test)\\b")
-    private val PROJECT_ENGLISH = Regex("\\b(project|projects|capstone|thesis)\\b")
+    private val EXAM_WORDS = listOf("exam", "midterm", "final", "試験", "テスト")
+    private val PROJECT_WORDS = listOf("project", "プロジェクト", "presentation")
 
+    /** Words that make an event an exam, a quiz or a project; everything else is taken for an assignment. */
     fun guessKind(title: String): DeadlineKind {
         val lower = title.lowercase(Locale.ROOT)
-        if (QUIZ_ENGLISH.containsMatchIn(lower) ||
-            lower.contains("小テスト") ||
-            lower.contains("クイズ")
-        ) {
-            return DeadlineKind.QUIZ
+        return when {
+            // A "小テスト" is a quiz although it contains "テスト".
+            lower.contains("小テスト") -> DeadlineKind.QUIZ
+            EXAM_WORDS.any(lower::contains) -> DeadlineKind.EXAM
+            lower.contains("quiz") -> DeadlineKind.QUIZ
+            PROJECT_WORDS.any(lower::contains) -> DeadlineKind.PROJECT
+            else -> DeadlineKind.ASSIGNMENT
         }
-        if (EXAM_ENGLISH.containsMatchIn(lower) ||
-            lower.contains("試験") ||
-            lower.contains("中間") ||
-            lower.contains("期末") ||
-            lower.contains("テスト")
-        ) {
-            return DeadlineKind.EXAM
-        }
-        if (PROJECT_ENGLISH.containsMatchIn(lower) ||
-            lower.contains("プロジェクト") ||
-            lower.contains("卒業研究")
-        ) {
-            return DeadlineKind.PROJECT
-        }
-        return DeadlineKind.ASSIGNMENT
     }
 
+    /** The course whose code appears in the text, ignoring spaces and case: `QR352` finds `Q R 352`. */
     fun matchCourse(text: String, courses: List<Course>): Course? {
-        val squashedText = squash(text)
-        if (squashedText.isEmpty()) return null
+        val haystack = squash(text)
         return courses
-            .mapNotNull { course ->
-                val squashedCode = squash(course.code)
-                if (squashedCode.isEmpty()) null else course to squashedCode
-            }
-            .sortedByDescending { (_, squashedCode) -> squashedCode.length }
-            .firstOrNull { (_, squashedCode) -> squashedText.contains(squashedCode) }
-            ?.first
+            .filter { it.code.isNotEmpty() && haystack.contains(squash(it.code)) }
+            .maxByOrNull { it.code.length }
     }
 
     fun deadlines(
@@ -90,8 +72,7 @@ object DeadlineImport {
                 val kind = event.kitbagKind?.let { DeadlineKind.fromRawValue(it) }
                     ?: guessKind(event.title)
 
-                val matchedCourseID = event.kitbagCourse?.let { matchCourse(it, courses)?.id }
-                    ?: matchCourse("${event.title} ${event.notes}", courses)?.id
+                val matchedCourseID = matchCourse(event.kitbagCourse ?: event.title, courses)?.id
 
                 val note = stripKitbagCoursePrefix(event.notes, event.kitbagCourse)
 
@@ -103,7 +84,7 @@ object DeadlineImport {
                 imported.add(
                     Deadline(
                         id = previous?.id ?: UUID.randomUUID(),
-                        title = event.title,
+                        title = event.title.ifEmpty { "(untitled)" },
                         kind = kind,
                         courseID = previous?.courseID ?: matchedCourseID,
                         date = day,
@@ -117,9 +98,10 @@ object DeadlineImport {
             }
         }
 
-        return imported
+        return imported.sortedWith(compareBy({ it.date }, { it.time?.minutes ?: 0 }, { it.title }))
     }
 
+    /** Kitbag writes the course code at the head of the description; reading its own file must not add it to the note. */
     private fun stripKitbagCoursePrefix(notes: String, courseCode: String?): String {
         if (courseCode.isNullOrEmpty()) return notes
         if (notes == courseCode) return ""

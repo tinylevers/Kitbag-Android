@@ -3,6 +3,8 @@ package dev.kosuke.kitbag
 import dev.kosuke.kitbag.backup.BackupFailure
 import dev.kosuke.kitbag.backup.BackupManager
 import dev.kosuke.kitbag.core.BackupArchive
+import dev.kosuke.kitbag.core.CoreJson
+import dev.kosuke.kitbag.core.TimetableLibrary
 import dev.kosuke.kitbag.gpa.GradeScaleStore
 import dev.kosuke.kitbag.home.LayoutStore
 import dev.kosuke.kitbag.home.TodaySection
@@ -71,7 +73,7 @@ class BackupManagerTests {
         storage.putString("kitbag.theme", "slate")
         storage.putString("kitbag.language", "ja")
         storage.putString("weather.units", "metric")
-        storage.putBoolean("kitbag.sampleFlag", true)
+        storage.putString("kitbag.style", "bento")
         // Excluded settings
         storage.putString(DataUseStore.KEY_USAGE, """{"months":{}}""")
         storage.putString("kitbag.backupFolderUri", "content://tree/primary%3ABackups")
@@ -83,16 +85,18 @@ class BackupManagerTests {
         val exportPath = tempDir.resolve("export.kitbag")
         val exportResult = manager.export(exportPath)
         assertTrue(exportPath.toFile().exists())
-        assertTrue(exportResult.fileCount >= 6)
+        assertEquals(5, exportResult.fileCount)
 
         val manifest = BackupArchive.manifest(exportPath)
         val entryPaths = manifest.entries.map { it.path }.toSet()
         assertTrue("data/timetables.json" in entryPaths)
         assertTrue("data/deadlines.json" in entryPaths)
         assertTrue("data/notes.json" in entryPaths)
-        assertTrue("data/grade-scales.json" in entryPaths)
+        // Grading systems and settings travel as the iOS app keeps them.
+        assertFalse("data/grade-scales.json" in entryPaths)
         assertTrue("attachments/$noteId/$attId/diagram.png" in entryPaths)
-        assertTrue("settings.json" in entryPaths)
+        assertTrue("settings.plist" in entryPaths)
+        assertFalse("settings.json" in entryPaths)
         assertFalse(entryPaths.any { it.contains("weather-v3") })
         assertFalse(entryPaths.any { it.contains("subscriptions") })
 
@@ -119,20 +123,22 @@ class BackupManagerTests {
         assertTrue(safetyUnpack.resolve("data/timetables.json").toFile().readText().contains("Live Changed"))
 
         // Live data and attachment restored
-        assertEquals(timetablesJson, File(kitbagDir, "timetables.json").readText())
+        // Written in today's form, so the text differs while the terms are the same.
+        fun library(json: String) = CoreJson.json.decodeFromString(TimetableLibrary.serializer(), json)
+        assertEquals(library(timetablesJson), library(File(kitbagDir, "timetables.json").readText()))
         assertArrayEquals(attBytes, File(kitbagDir, "Attachments/$noteId/$attId/diagram.png").readBytes())
 
         // Included settings restored
         assertEquals("slate", storage.getString("kitbag.theme"))
         assertEquals("ja", storage.getString("kitbag.language"))
         assertEquals("metric", storage.getString("weather.units"))
-        assertTrue(storage.getBoolean("kitbag.sampleFlag"))
+        assertEquals("bento", storage.getString("kitbag.style"))
 
         // Excluded device-specific settings preserved untouched
         assertEquals("""{"months":{"2026-11":{"weather":999}}}""", storage.getString(DataUseStore.KEY_USAGE))
         assertEquals("content://tree/current-device", storage.getString("kitbag.backupFolderUri"))
         assertNull(
-            safetyUnpack.resolve("settings.json").toFile().readText().takeIf { it.contains("must-not-export") },
+            safetyUnpack.resolve("settings.plist").toFile().readText().takeIf { it.contains("must-not-export") },
         )
     }
 

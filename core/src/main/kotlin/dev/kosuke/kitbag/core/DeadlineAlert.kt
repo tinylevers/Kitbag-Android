@@ -15,6 +15,7 @@ import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.util.UUID
 
 /**
  * Default morning reminder time (9:00 AM) for all-day deadlines and follow-up notifications.
@@ -106,6 +107,8 @@ class DeadlineAlert(
     amount: Int,
     val unit: Unit,
     val timeOfDay: TimeOfDay? = null,
+    /** Kept so that a file read and written again is the same to the iOS app; it plays no part in equality here. */
+    val id: UUID = UUID.randomUUID(),
 ) {
     @Serializable(with = DeadlineAlertUnitSerializer::class)
     enum class Unit(
@@ -180,6 +183,7 @@ class DeadlineAlert(
         amount = amount,
         unit = unit,
         timeOfDay = timeOfDay,
+        id = id,
     )
 
     override fun equals(other: Any?): Boolean =
@@ -227,7 +231,7 @@ class DeadlineAlert(
                     false -> if (alert.unit.isWholeDays) {
                         alert
                     } else {
-                        DeadlineAlert(amount = 0, unit = Unit.DAYS, timeOfDay = alert.timeOfDay)
+                        alert.copy(amount = 0, unit = Unit.DAYS)
                     }
                     true -> alert.copy(timeOfDay = null)
                     null -> alert
@@ -264,10 +268,12 @@ object DeadlineAlertSerializer : KSerializer<DeadlineAlert> {
         element<Int>("amount")
         element("unit", DeadlineAlert.Unit.serializer().descriptor)
         element("timeOfDay", TimeOfDay.serializer().descriptor, isOptional = true)
+        element("id", UuidSerializer.descriptor, isOptional = true)
     }
 
     override fun serialize(encoder: Encoder, value: DeadlineAlert) {
         encoder.encodeStructure(descriptor) {
+            encodeSerializableElement(descriptor, 3, UuidSerializer, value.id)
             encodeIntElement(descriptor, 0, value.amount)
             encodeSerializableElement(descriptor, 1, DeadlineAlert.Unit.serializer(), value.unit)
             if (value.timeOfDay != null) {
@@ -283,6 +289,7 @@ object DeadlineAlertSerializer : KSerializer<DeadlineAlert> {
         val unit = obj.decodeOrNull("unit", json, DeadlineAlert.Unit.serializer())
             ?: throw SerializationException("Missing required 'unit' in DeadlineAlert")
         val timeOfDay = obj.decodeOrNull("timeOfDay", json, TimeOfDay.serializer())
-        return DeadlineAlert(amount = amount, unit = unit, timeOfDay = timeOfDay)
+        val id = obj.optionalUuid("id") ?: UUID.randomUUID()
+        return DeadlineAlert(amount = amount, unit = unit, timeOfDay = timeOfDay, id = id)
     }
 }

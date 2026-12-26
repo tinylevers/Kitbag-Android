@@ -228,10 +228,11 @@
     <string name="data_use_on_wifi">Wi-Fi 接続時</string>
     <string name="data_use_on_mobile">モバイル通信時</string>
     <string name="data_use_choice_automatic">自動</string>
+    <string name="data_use_choice_every_15_minutes">15 分ごと</string>
+    <string name="data_use_choice_every_30_minutes">30 分ごと</string>
     <string name="data_use_choice_every_hour">1 時間ごと</string>
     <string name="data_use_choice_every_3_hours">3 時間ごと</string>
     <string name="data_use_choice_every_6_hours">6 時間ごと</string>
-    <string name="data_use_choice_every_12_hours">12 時間ごと</string>
     <string name="data_use_choice_manual">手動更新のみ</string>
     <string name="data_use_choice_not_on_mobile">モバイル通信しない</string>
     <string name="data_use_used_this_month">今月の使用量</string>

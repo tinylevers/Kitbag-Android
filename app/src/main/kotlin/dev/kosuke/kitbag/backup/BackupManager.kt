@@ -1,19 +1,29 @@
 package dev.kosuke.kitbag.backup
 
 import android.content.Context
-import dev.kosuke.kitbag.home.LayoutStore
+import dev.kosuke.kitbag.calendar.NotificationPreferencesStore
 import dev.kosuke.kitbag.core.BackupArchive
 import dev.kosuke.kitbag.core.CoreJson
+import dev.kosuke.kitbag.core.DataUseSettings
 import dev.kosuke.kitbag.core.DeadlineBook
 import dev.kosuke.kitbag.core.GradeScale
+import dev.kosuke.kitbag.core.HomeLayout
 import dev.kosuke.kitbag.core.NoteBook
+import dev.kosuke.kitbag.core.NotificationPreferences
+import dev.kosuke.kitbag.core.Place
 import dev.kosuke.kitbag.core.TimetableLibrary
+import dev.kosuke.kitbag.gpa.GradeScaleStore
+import dev.kosuke.kitbag.home.LayoutStore
+import dev.kosuke.kitbag.settings.LanguageStore
 import dev.kosuke.kitbag.support.AppFiles
 import dev.kosuke.kitbag.support.DataUseStore
 import dev.kosuke.kitbag.support.KeyValueStore
+import dev.kosuke.kitbag.theme.ThemeStore
+import dev.kosuke.kitbag.weather.WeatherStore
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -86,8 +96,9 @@ data class RestoreResult(
 )
 
 /**
- * Manages `.kitbag` archive export, header inspection, validated staged restore with automatic
- * pre-restore safety snapshots, and iOS `settings.plist` / Android `settings.json` settings restore.
+ * Writes and restores `.kitbag` backups. A backup holds exactly what the iOS app writes, so that either app restores the
+ * other's: `data/{timetables,deadlines,notes}.json`, `attachments/` and `settings.plist` with the iOS setting keys.
+ * Backups made by versions up to 0.1.8 (`settings.json`, `data/grade-scales.json`) are still restored.
  */
 class BackupManager(
     private val kitbagDir: File,
@@ -105,7 +116,7 @@ class BackupManager(
 
     private fun exportLocked(destination: Path): ExportResult {
         val createdAt = nowProvider()
-        val tempSettings = Files.createTempFile("kitbag-settings-", ".json")
+        val staging = Files.createTempDirectory("kitbag-export-staging-")
         val parentDir = destination.toAbsolutePath().parent
         val tempArchive = if (parentDir != null) {
             Files.createDirectories(parentDir)
@@ -117,14 +128,13 @@ class BackupManager(
         try {
             val files = ArrayList<Pair<String, Path>>()
 
-            for (name in DATA_FILES) {
-                val file = File(kitbagDir, name)
-                val path = file.toPath()
-                if (Files.exists(path, LinkOption.NOFOLLOW_LINKS) &&
-                    Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS) &&
-                    !Files.isSymbolicLink(path)
-                ) {
-                    files.add("data/$name" to path)
+            for (name in ARCHIVE_DATA_FILES) {
+                val path = File(kitbagDir, name).toPath()
+                if (Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) {
+                    // Written again from what was read, so that a file from an earlier version has today's form.
+                    val staged = staging.resolve(name)
+                    Files.write(staged, canonicalData(name, Files.readAllBytes(path)))
+                    files.add("data/$name" to staged)
                 }
             }
 
@@ -140,9 +150,9 @@ class BackupManager(
                 files.addAll(attachmentEntries)
             }
 
-            val settingsBytes = encodeSettingsJsonBytes()
-            Files.write(tempSettings, settingsBytes)
-            files.add(SETTINGS_JSON_PATH to tempSettings)
+            val settings = staging.resolve(SETTINGS_PLIST_PATH)
+            Files.write(settings, encodeSettingsPlistBytes())
+            files.add(SETTINGS_PLIST_PATH to settings)
 
             BackupArchive.write(
                 files = files,
@@ -164,7 +174,7 @@ class BackupManager(
         } catch (e: IOException) {
             throw BackupFailure.IoError("Failed to export backup", e)
         } finally {
-            runCatching { Files.deleteIfExists(tempSettings) }
+            deleteRecursively(staging.toFile())
             runCatching { Files.deleteIfExists(tempArchive) }
         }
     }
@@ -280,7 +290,7 @@ class BackupManager(
             }
 
             // The iOS app keeps the Today order and custom grading systems under settings keys of its own.
-            parsedSettings.remove(IOS_KEY_TODAY_SECTIONS)?.let { parsedSettings.putIfAbsent(LayoutStore.KEY_SECTIONS, it) }
+            parsedSettings.remove(IOS_KEY_TODAY_SECTIONS)?.let { parsedSettings[LayoutStore.KEY_SECTIONS] = it }
             val iosScales = parsedSettings.remove(IOS_KEY_GRADE_SCALES) as? String
             if (iosScales != null && GRADE_SCALES_FILE !in stagedDataBytes) {
                 val bytes = iosScales.toByteArray(Charsets.UTF_8)
@@ -442,32 +452,62 @@ class BackupManager(
         }
     }
 
-    private fun encodeSettingsJsonBytes(): ByteArray {
-        val entries = storage.allEntries()
-            .filterKeys(::isIncludedSettingKey)
-            .toSortedMap()
-        val mapped = LinkedHashMap<String, JsonElement>(entries.size)
-        for ((key, value) in entries) {
-            val elem: JsonElement? = when (value) {
-                is String -> JsonPrimitive(value)
-                is Boolean -> JsonPrimitive(value)
-                is Int -> JsonPrimitive(value)
-                is Long -> JsonPrimitive(value)
-                is Float -> if (value.isFinite()) JsonPrimitive(value) else null
-                is Double -> if (value.isFinite()) JsonPrimitive(value) else null
-                is Number -> JsonPrimitive(value)
-                is Set<*> -> {
-                    val items = value.filterIsInstance<String>().sorted().map { JsonPrimitive(it) }
-                    JsonArray(items)
-                }
-                else -> null
-            }
-            if (elem != null) {
-                mapped[key] = elem
+    /** The data file as this version writes it; a file that cannot be read is kept byte for byte. */
+    private fun canonicalData(name: String, bytes: ByteArray): ByteArray = try {
+        val text = bytes.toString(Charsets.UTF_8)
+        when (name) {
+            "timetables.json" -> CoreJson.json.decodeFromString(TimetableLibrary.serializer(), text).fileData()
+            "deadlines.json" -> CoreJson.json.decodeFromString(DeadlineBook.serializer(), text).fileData()
+            "notes.json" -> NoteBook.fromFileData(bytes).fileData()
+            else -> bytes
+        }
+    } catch (_: Exception) {
+        bytes
+    }
+
+    /** `settings.plist` with the keys and value types the iOS app uses. A choice never made is left out. */
+    private fun encodeSettingsPlistBytes(): ByteArray {
+        val values = sortedMapOf<String, String>()
+        for (setting in SETTINGS) {
+            val stored = storage.getString(setting.key) ?: continue
+            val canonical = setting.canonical
+            if (canonical == null) {
+                values[setting.iosKey] = "<string>${escapeXml(stored)}</string>"
+            } else {
+                val json = runCatching { canonical(stored) }.getOrNull() ?: continue
+                values[setting.iosKey] = dataElement(json)
             }
         }
-        return CoreJson.encodeDeterministicPrettyBytes(JsonObject(mapped))
+        customScalesJson()?.let { values[IOS_KEY_GRADE_SCALES] = dataElement(it) }
+
+        return buildString {
+            append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
+            append("<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" ")
+            append("\"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n")
+            append("<plist version=\"1.0\">\n<dict>\n")
+            for ((key, element) in values) {
+                append("\t<key>").append(escapeXml(key)).append("</key>\n\t").append(element).append('\n')
+            }
+            append("</dict>\n</plist>\n")
+        }.toByteArray(Charsets.UTF_8)
     }
+
+    private fun customScalesJson(): String? {
+        val file = File(kitbagDir, GRADE_SCALES_FILE)
+        if (!file.isFile) return null
+        return runCatching {
+            val element = CoreJson.json.parseToJsonElement(file.readText())
+            val scales = (element as? JsonObject)?.get("scales") ?: element
+            val list = CoreJson.json.decodeFromJsonElement(ListSerializer(GradeScale.serializer()), scales)
+            CoreJson.json.encodeToString(ListSerializer(GradeScale.serializer()), list)
+        }.getOrNull()
+    }
+
+    private fun dataElement(json: String): String =
+        "<data>${Base64.getEncoder().encodeToString(json.toByteArray(Charsets.UTF_8))}</data>"
+
+    private fun escapeXml(text: String): String =
+        text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
     private fun validateDataFileSchema(fileName: String, bytes: ByteArray) {
         val element = try {
@@ -554,7 +594,7 @@ class BackupManager(
                         value.doubleOrNull != null -> value.doubleOrNull.toString()
                         else -> throw BackupFailure.CorruptData("Invalid primitive setting for $key")
                     }
-                    if (decoded != null && isIncludedSettingKey(key)) {
+                    if (decoded != null && isReadableSettingKey(key)) {
                         result[key] = decoded
                     }
                 }
@@ -567,7 +607,7 @@ class BackupManager(
                         }
                         strings.add(prim.content)
                     }
-                    if (isIncludedSettingKey(key)) {
+                    if (isReadableSettingKey(key)) {
                         result[key] = strings
                     }
                 }
@@ -624,7 +664,7 @@ class BackupManager(
             val key = keyNode.textContent
             val valueNode = children[index + 1]
             val parsedValue = parsePlistValue(key, valueNode)
-            if (parsedValue != null && isIncludedSettingKey(key)) {
+            if (parsedValue != null && isReadableSettingKey(key)) {
                 result[key] = parsedValue
             }
             index += 2
@@ -766,6 +806,16 @@ class BackupManager(
         is BackupArchive.Failure.ChangedWhileReading -> BackupFailure.IoError(failure.message ?: "Changed while reading")
     }
 
+    /**
+     * A setting a backup carries: the key in this app, the key on iOS, and for a value iOS keeps as JSON data how to
+     * write it in full (iOS needs the empty lists of a layout, for instance).
+     */
+    private class Setting(
+        val key: String,
+        val iosKey: String = key,
+        val canonical: ((String) -> String)? = null,
+    )
+
     companion object {
         const val FILE_EXTENSION = "kitbag"
         private const val BACKUPS_DIR_NAME = "Backups"
@@ -784,12 +834,39 @@ class BackupManager(
             return dirLocks.computeIfAbsent(key) { Any() }
         }
 
-        private val DATA_FILES = listOf(
-            "timetables.json",
-            "deadlines.json",
-            "notes.json",
-            GRADE_SCALES_FILE,
-        )
+        /** The data files a backup holds, as on iOS. */
+        private val ARCHIVE_DATA_FILES = listOf("timetables.json", "deadlines.json", "notes.json")
+
+        /** The files a restore replaces: those, and the grading systems, which arrive among the settings. */
+        private val DATA_FILES = ARCHIVE_DATA_FILES + GRADE_SCALES_FILE
+
+        private val layoutJson = Json { encodeDefaults = true }
+
+        private fun <T> rewritten(serializer: KSerializer<T>, json: Json = CoreJson.json): (String) -> String =
+            { json.encodeToString(serializer, CoreJson.json.decodeFromString(serializer, it)) }
+
+        private val SETTINGS: List<Setting> by lazy {
+            listOf(
+                Setting(ThemeStore.KEY_THEME),
+                Setting(ThemeStore.KEY_APPEARANCE),
+                Setting(ThemeStore.KEY_STYLE),
+                Setting(LayoutStore.KEY_TOOLS, canonical = rewritten(HomeLayout.serializer(), layoutJson)),
+                Setting(
+                    LayoutStore.KEY_SECTIONS,
+                    iosKey = IOS_KEY_TODAY_SECTIONS,
+                    canonical = rewritten(HomeLayout.serializer(), layoutJson),
+                ),
+                Setting(
+                    NotificationPreferencesStore.KEY_PREFERENCES,
+                    canonical = rewritten(NotificationPreferences.serializer()),
+                ),
+                Setting(GradeScaleStore.KEY_CHOSEN),
+                Setting(DataUseStore.KEY_SETTINGS, canonical = rewritten(DataUseSettings.serializer())),
+                Setting(WeatherStore.PLACE_KEY, canonical = rewritten(Place.serializer())),
+                Setting(WeatherStore.UNITS_KEY),
+                Setting(LanguageStore.KEY_LANGUAGE),
+            )
+        }
 
         private val EXPECTED_EXACT_PATHS = setOf(
             "data/timetables.json",
@@ -799,16 +876,6 @@ class BackupManager(
             SETTINGS_JSON_PATH,
             SETTINGS_PLIST_PATH,
         )
-
-        private val EXCLUDED_SETTING_KEYS = setOf(
-            DataUseStore.KEY_USAGE,
-            "kitbag.backupFolderUri",
-            "kitbag.backupFolderName",
-            "kitbag.backupFolderLast",
-            "kitbag.legacyGuestCleanupDone",
-        )
-
-        private const val SNOOZE_KEY_PREFIX = "kitbag.snooze."
 
         private val FORBIDDEN_DTD_TOKEN_REGEX =
             Regex("<!(?:ENTITY|ELEMENT|ATTLIST|NOTATION)\\b", RegexOption.IGNORE_CASE)
@@ -822,13 +889,12 @@ class BackupManager(
         private val SAFETY_FORMATTER: DateTimeFormatter =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH.mm.ss", Locale.ROOT)
 
-        fun isIncludedSettingKey(key: String): Boolean {
-            if (!key.startsWith("kitbag.") && !key.startsWith("weather.")) return false
-            if (key in EXCLUDED_SETTING_KEYS) return false
-            if (key.startsWith(SNOOZE_KEY_PREFIX)) return false
-            if (key.contains("secret", ignoreCase = true)) return false
-            return true
-        }
+        /** Whether a backup carries this setting. What belongs to this device only (folders, counters) does not. */
+        fun isIncludedSettingKey(key: String): Boolean = SETTINGS.any { it.key == key }
+
+        /** A key read from a backup: one of this app's, or one iOS names differently. */
+        private fun isReadableSettingKey(key: String): Boolean =
+            isIncludedSettingKey(key) || key == IOS_KEY_TODAY_SECTIONS || key == IOS_KEY_GRADE_SCALES
 
         fun isExpected(path: String): Boolean {
             if (path in EXPECTED_EXACT_PATHS) return true

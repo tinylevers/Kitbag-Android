@@ -1,0 +1,72 @@
+{
+  "deadlines" : [
+    {
+      "alerts" : [
+        {
+          "amount" : 1,
+          "id" : "00000000-0000-4000-8000-000000000041",
+          "unit" : "days"
+        },
+        {
+          "amount" : 3,
+          "id" : "00000000-0000-4000-8000-000000000042",
+          "unit" : "hours"
+        }
+      ],
+      "courseID" : "00000000-0000-4000-8000-000000000021",
+      "date" : "2026-10-05",
+      "id" : "00000000-0000-4000-8000-000000000031",
+      "isDone" : false,
+      "kind" : "assignment",
+      "note" : "Chapters 1; 2, 3\nSubmit as one file \\ PDF",
+      "time" : "23:59",
+      "title" : "Problem set 3"
+    },
+    {
+      "alerts" : [
+        {
+          "amount" : 1,
+          "id" : "00000000-0000-4000-8000-000000000043",
+          "timeOfDay" : "8:00",
+          "unit" : "weeks"
+        }
+      ],
+      "courseID" : "00000000-0000-4000-8000-000000000022",
+      "date" : "2026-10-22",
+      "id" : "00000000-0000-4000-8000-000000000032",
+      "isDone" : false,
+      "kind" : "exam",
+      "note" : "",
+      "sourceUID" : "midterm-1@example.invalid",
+      "title" : "Midterm exam"
+    },
+    {
+      "alerts" : [
+
+      ],
+      "date" : "2026-09-30",
+      "id" : "00000000-0000-4000-8000-000000000033",
+      "isDone" : true,
+      "kind" : "quiz",
+      "note" : "",
+      "time" : "9:00",
+      "title" : "Reading quiz"
+    },
+    {
+      "alerts" : [
+        {
+          "amount" : 1,
+          "id" : "00000000-0000-4000-8000-000000000044",
+          "unit" : "days"
+        }
+      ],
+      "date" : "2026-11-12",
+      "id" : "00000000-0000-4000-8000-000000000034",
+      "isDone" : false,
+      "kind" : "project",
+      "note" : "",
+      "title" : "研究発表の資料をまとめて共有フォルダに提出する（図と表を含め，参考文献の一覧も付ける）🙂"
+    }
+  ],
+  "version" : 1
+}

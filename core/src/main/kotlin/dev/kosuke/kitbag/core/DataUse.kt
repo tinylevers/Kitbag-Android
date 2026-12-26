@@ -72,17 +72,21 @@ enum class Connection(val rawValue: String) {
 @Serializable(with = RefreshChoiceSerializer::class)
 enum class RefreshChoice(val rawValue: String) {
     AUTOMATIC("automatic"),
+    EVERY_15_MINUTES("every15Minutes"),
+    EVERY_30_MINUTES("every30Minutes"),
     EVERY_HOUR("everyHour"),
     EVERY_3_HOURS("every3Hours"),
     EVERY_6_HOURS("every6Hours"),
-    EVERY_12_HOURS("every12Hours"),
     MANUAL("manual"),
     NOT_ON_MOBILE("notOnMobile"),
     ;
 
     companion object {
-        fun fromRawValue(rawValue: String): RefreshChoice? =
-            entries.firstOrNull { it.rawValue.equals(rawValue, ignoreCase = true) }
+        fun fromRawValue(rawValue: String): RefreshChoice? {
+            // Versions up to 0.1.8 offered "every 12 hours", which the iOS app does not have.
+            if (rawValue.equals("every12Hours", ignoreCase = true)) return EVERY_6_HOURS
+            return entries.firstOrNull { it.rawValue.equals(rawValue, ignoreCase = true) }
+        }
     }
 }
 
@@ -195,6 +199,17 @@ sealed interface FetchDecision {
  * network connection, and monthly mobile usage.
  */
 object DataUsePolicy {
+    /** How long a source is left alone between automatic updates on Wi-Fi. */
+    private fun usualSeconds(source: DataSource): Long = when (source) {
+        DataSource.WEATHER -> 15 * 60L
+        DataSource.CALENDARS -> 60 * 60L
+        DataSource.PLACES -> 0L
+    }
+
+    /**
+     * Whether to fetch now. [byRequest] is true when the person asked (a pull to refresh, a button, a new place or
+     * calendar), which skips the rhythm and the monthly limit but not "not on mobile data". The same rules as iOS.
+     */
     fun decide(
         source: DataSource,
         byRequest: Boolean,
@@ -204,66 +219,44 @@ object DataUsePolicy {
         settings: DataUseSettings,
         mobileBytesThisMonth: Long,
     ): FetchDecision {
-        val choice = settings.choice(source, connection)
-        if (choice == RefreshChoice.NOT_ON_MOBILE) {
-            if (connection.isMetered) {
-                return FetchDecision.Blocked(FetchBlock.NOT_ON_MOBILE)
-            }
-            return if (byRequest) FetchDecision.Fetch else FetchDecision.Blocked(FetchBlock.MANUAL_ONLY)
+        // A search for a place is only ever asked for; "not on mobile data" applies to it as to the weather itself.
+        val choice = if (source == DataSource.PLACES) RefreshChoice.MANUAL else settings.choice(source, connection)
+        if (connection.isMetered && settings.choice(source, connection) == RefreshChoice.NOT_ON_MOBILE) {
+            return FetchDecision.Blocked(FetchBlock.NOT_ON_MOBILE)
         }
-
-        if (byRequest) {
-            return FetchDecision.Fetch
-        }
-
-        if (choice == RefreshChoice.MANUAL) {
-            return FetchDecision.Blocked(FetchBlock.MANUAL_ONLY)
-        }
-
+        if (byRequest) return FetchDecision.Fetch
         val limit = settings.monthlyMobileLimit
         if (connection.isMetered && limit != null && mobileBytesThisMonth >= limit) {
             return FetchDecision.Blocked(FetchBlock.MONTHLY_LIMIT)
         }
-
-        if (lastFetched == null) {
-            return FetchDecision.Fetch
-        }
-
-        val requiredSeconds = intervalSeconds(source, connection, choice, settings.saveMobileData)
-        val elapsedSeconds = Duration.between(lastFetched, now).seconds
-        return if (elapsedSeconds >= requiredSeconds) FetchDecision.Fetch else FetchDecision.TooSoon
+        val interval = intervalSeconds(source, connection, choice, settings.saveMobileData)
+            ?: return FetchDecision.Blocked(FetchBlock.MANUAL_ONLY)
+        if (lastFetched == null) return FetchDecision.Fetch
+        val elapsed = Duration.between(lastFetched, now).seconds
+        return if (elapsed >= interval) FetchDecision.Fetch else FetchDecision.TooSoon
     }
 
+    /** The seconds to wait between automatic updates, or null when they are not automatic. */
     private fun intervalSeconds(
         source: DataSource,
         connection: Connection,
         choice: RefreshChoice,
         saveMobileData: Boolean,
-    ): Long = when (choice) {
+    ): Long? = when (choice) {
+        RefreshChoice.AUTOMATIC -> {
+            val usual = usualSeconds(source)
+            when {
+                !saveMobileData || connection == Connection.WIFI -> usual
+                connection == Connection.MOBILE -> usual * 2
+                else -> usual * 4
+            }
+        }
+        RefreshChoice.EVERY_15_MINUTES -> 15 * 60L
+        RefreshChoice.EVERY_30_MINUTES -> 30 * 60L
         RefreshChoice.EVERY_HOUR -> 3_600L
         RefreshChoice.EVERY_3_HOURS -> 3 * 3_600L
         RefreshChoice.EVERY_6_HOURS -> 6 * 3_600L
-        RefreshChoice.EVERY_12_HOURS -> 12 * 3_600L
-        RefreshChoice.MANUAL, RefreshChoice.NOT_ON_MOBILE -> Long.MAX_VALUE
-        RefreshChoice.AUTOMATIC -> {
-            val effectiveConnection = if (!saveMobileData && connection == Connection.MOBILE) {
-                Connection.WIFI
-            } else {
-                connection
-            }
-            when (source) {
-                DataSource.WEATHER, DataSource.PLACES -> when (effectiveConnection) {
-                    Connection.WIFI -> 15 * 60L
-                    Connection.MOBILE -> 30 * 60L
-                    Connection.LOW_DATA -> 60 * 60L
-                }
-                DataSource.CALENDARS -> when (effectiveConnection) {
-                    Connection.WIFI -> 60 * 60L
-                    Connection.MOBILE -> 120 * 60L
-                    Connection.LOW_DATA -> 240 * 60L
-                }
-            }
-        }
+        RefreshChoice.MANUAL, RefreshChoice.NOT_ON_MOBILE -> null
     }
 }
 

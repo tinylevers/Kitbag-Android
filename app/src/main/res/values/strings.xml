@@ -228,10 +228,11 @@
     <string name="data_use_on_wifi">On Wi-Fi</string>
     <string name="data_use_on_mobile">On mobile data</string>
     <string name="data_use_choice_automatic">Automatic</string>
+    <string name="data_use_choice_every_15_minutes">Every 15 minutes</string>
+    <string name="data_use_choice_every_30_minutes">Every 30 minutes</string>
     <string name="data_use_choice_every_hour">Every hour</string>
     <string name="data_use_choice_every_3_hours">Every 3 hours</string>
     <string name="data_use_choice_every_6_hours">Every 6 hours</string>
-    <string name="data_use_choice_every_12_hours">Every 12 hours</string>
     <string name="data_use_choice_manual">Only when I refresh</string>
     <string name="data_use_choice_not_on_mobile">Not on mobile data</string>
     <string name="data_use_used_this_month">Used this month</string>
