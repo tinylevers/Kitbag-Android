@@ -589,4 +589,8 @@
     <string name="widget_deadlines_overdue_fmt">期限超過 %1$d 件</string>
     <string name="widget_deadlines_empty">未完了の締切はありません</string>
     <string name="widget_deadlines_mark_done">完了にする</string>
+    <string name="action_edit">編集</string>
+    <string name="timetable_share_pdf">他のアプリで共有</string>
+    <string name="timetable_save_to_device">端末に保存</string>
+    <string name="calendar_month_year_pattern">yyyy年M月</string>
 </resources>

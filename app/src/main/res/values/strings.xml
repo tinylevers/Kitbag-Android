@@ -589,4 +589,8 @@
     <string name="widget_deadlines_overdue_fmt">%1$d overdue</string>
     <string name="widget_deadlines_empty">All caught up</string>
     <string name="widget_deadlines_mark_done">Mark done</string>
+    <string name="action_edit">Edit</string>
+    <string name="timetable_share_pdf">Share PDF</string>
+    <string name="timetable_save_to_device">Save to device</string>
+    <string name="calendar_month_year_pattern">MMMM yyyy</string>
 </resources>

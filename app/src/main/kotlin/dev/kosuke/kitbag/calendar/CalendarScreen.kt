@@ -763,10 +763,10 @@ private fun MonthCalendarCard(
 ) {
     val colors = LocalKitbagColors.current
     val locale = Locale.getDefault()
-    val monthHeading = remember(grid.month, locale) {
+    val monthPattern = stringResource(R.string.calendar_month_year_pattern)
+    val monthHeading = remember(grid.month, locale, monthPattern) {
         val ym = YearMonth.of(grid.month.year, grid.month.month)
-        val pattern = if (locale.language == "ja") "yyyy年M月" else "MMMM yyyy"
-        ym.format(DateTimeFormatter.ofPattern(pattern, locale))
+        ym.format(DateTimeFormatter.ofPattern(monthPattern, locale))
     }
     val columns = remember(firstWeekday) { MonthGrid.columnOrder(firstWeekday) }
 

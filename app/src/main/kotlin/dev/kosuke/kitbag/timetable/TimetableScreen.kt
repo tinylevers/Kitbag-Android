@@ -587,7 +587,6 @@ fun TimetableScreen(
     }
 
     if (showPdfChoiceDialog && selectedTerm != null) {
-        val isJa = Locale.getDefault().language == "ja"
         AlertDialog(
             onDismissRequest = { showPdfChoiceDialog = false },
             title = { Text(stringResource(R.string.timetable_export_pdf)) },
@@ -600,7 +599,7 @@ fun TimetableScreen(
                         },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text(if (isJa) "他のアプリで共有" else "Share PDF")
+                        Text(stringResource(R.string.timetable_share_pdf))
                     }
                     OutlinedButton(
                         onClick = {
@@ -613,7 +612,7 @@ fun TimetableScreen(
                         },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text(if (isJa) "端末に保存" else "Save to device")
+                        Text(stringResource(R.string.timetable_save_to_device))
                     }
                 }
             },
@@ -1170,7 +1169,7 @@ private fun CourseDetailDialog(
                         Text(stringResource(R.string.action_delete), color = colors.danger)
                     }
                     TextButton(onClick = onEdit) {
-                        Text(if (Locale.getDefault().language == "ja") "編集" else "Edit")
+                        Text(stringResource(R.string.action_edit))
                     }
                 }
             } else {
