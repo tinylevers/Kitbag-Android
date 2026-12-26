@@ -1,5 +1,15 @@
 package dev.kosuke.kitbag.calendar
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.rounded.AddCircle
+import dev.kosuke.kitbag.theme.FormToggleRow
+import dev.kosuke.kitbag.theme.FormTextField
+import dev.kosuke.kitbag.theme.FormSheet
+import dev.kosuke.kitbag.theme.FormSection
+import dev.kosuke.kitbag.theme.FormRow
+import dev.kosuke.kitbag.theme.FormMenuRow
+import dev.kosuke.kitbag.theme.FormDivider
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -632,7 +642,7 @@ fun CalendarScreen(
         DeadlineEditorDialog(
             existing = existing,
             defaultDate = defaultDay,
-            courses = allCourses,
+            courses = courseChoices(activeTerm, existing?.courseID, coursesById),
             preferences = preferences,
             now = now,
             zone = zone,
@@ -724,6 +734,13 @@ private fun NoticeCard(
     }
 }
 
+/** The courses a deadline can be linked to: the current term's, and the one it has even when that is elsewhere. */
+internal fun courseChoices(term: Timetable?, linked: UUID?, coursesById: Map<UUID, Course>): List<Course> {
+    val choices = term?.courses.orEmpty()
+    val other = linked?.let { coursesById[it] }
+    return if (other != null && choices.none { it.id == other.id }) choices + other else choices
+}
+
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 internal fun DeadlineEditorDialog(
@@ -769,6 +786,7 @@ internal fun DeadlineEditorDialog(
     var pickingTime by remember { mutableStateOf(false) }
     var showAddAlertMenu by remember { mutableStateOf(false) }
     var showCustomAlertDialog by remember { mutableStateOf(false) }
+    var editingAlert by remember { mutableStateOf<DeadlineAlert?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
 
     val dueInstant = remember(date, hasTime, time, zone) {
@@ -779,337 +797,242 @@ internal fun DeadlineEditorDialog(
         ).dueInstant(zone)
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                stringResource(
-                    if (existing == null) R.string.deadline_new_title else R.string.deadline_edit_title,
-                ),
+    /** When an alert would fire for the deadline as it is being edited. */
+    fun fireOf(alert: DeadlineAlert): Instant = alert.fireDate(
+        dueDay = date,
+        dueTime = if (hasTime) time else null,
+        defaultTime = preferences.allDayTime,
+        zone = zone,
+    )
+
+    fun save() {
+        onSave(
+            Deadline(
+                id = existing?.id ?: UUID.randomUUID(),
+                title = title.trim(),
+                kind = kind,
+                courseID = courseId,
+                date = date,
+                time = if (hasTime) time else null,
+                isDone = isDone,
+                note = note.trim(),
+                alerts = DeadlineAlert.normalized(alerts, hasTime = hasTime),
+                sourceUID = existing?.sourceUID,
+            ),
+        )
+    }
+
+    /** A new deadline whose reminders were not touched follows the defaults of its kind; otherwise they stay. */
+    fun refreshAlerts(newKind: DeadlineKind, timed: Boolean) {
+        alerts = DeadlineAlert.normalized(
+            if (alertsEdited) alerts else preferences.alerts(newKind),
+            hasTime = timed,
+        )
+    }
+
+    FormSheet(
+        title = stringResource(if (existing == null) R.string.deadline_new_title else R.string.deadline_edit_title),
+        cancelLabel = stringResource(R.string.action_cancel),
+        onCancel = onDismiss,
+        confirmLabel = stringResource(R.string.action_save),
+        onConfirm = ::save,
+        confirmEnabled = title.isNotBlank(),
+    ) {
+        FormSection {
+            FormTextField(
+                value = title,
+                onValueChange = { title = it },
+                placeholder = stringResource(R.string.deadline_title_placeholder),
+                accessibilityLabel = stringResource(R.string.deadline_title_label),
             )
-        },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    label = { Text(stringResource(R.string.deadline_title_label)) },
-                    placeholder = { Text(stringResource(R.string.deadline_title_placeholder)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+            FormDivider()
+            FormMenuRow(
+                label = stringResource(R.string.deadline_kind_label),
+                options = DeadlineKind.entries,
+                selected = kind,
+                optionLabel = { deadlineKindLabel(it) },
+                optionIcon = { it.icon() },
+                onSelect = {
+                    kind = it
+                    refreshAlerts(it, hasTime)
+                },
+            )
+            FormDivider()
+            FormMenuRow(
+                label = stringResource(R.string.deadline_course_label),
+                options = listOf<Course?>(null) + courses,
+                selected = courses.firstOrNull { it.id == courseId },
+                optionLabel = { course ->
+                    course?.code?.ifBlank { course.title } ?: stringResource(R.string.deadline_course_none)
+                },
+                onSelect = { courseId = it?.id },
+            )
+        }
 
-                Text(
-                    text = stringResource(R.string.deadline_kind_label),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.inkSecondary,
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    for (item in DeadlineKind.entries) {
-                        FilterChip(
-                            selected = kind == item,
-                            onClick = {
-                                kind = item
-                                if (!alertsEdited) {
-                                    alerts = DeadlineAlert.normalized(
-                                        preferences.alerts(item),
-                                        hasTime = hasTime,
-                                    )
-                                }
-                            },
-                            label = { Text(deadlineKindLabel(item)) },
-                        )
-                    }
+        FormSection {
+            FormRow(label = stringResource(R.string.deadline_date_label), onClick = { pickingDate = true }) {
+                Text(date.displayText(), color = colors.accent)
+            }
+            FormDivider()
+            FormToggleRow(
+                label = stringResource(R.string.deadline_set_time),
+                checked = hasTime,
+                onCheckedChange = {
+                    hasTime = it
+                    refreshAlerts(kind, it)
+                },
+            )
+            if (hasTime) {
+                FormDivider()
+                FormRow(label = stringResource(R.string.deadline_time_label), onClick = { pickingTime = true }) {
+                    Text(time.displayText(context), color = colors.accent)
                 }
+            }
+        }
 
-                if (courses.isNotEmpty()) {
-                    Text(
-                        text = stringResource(R.string.deadline_course_label),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colors.inkSecondary,
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        FilterChip(
-                            selected = courseId == null,
-                            onClick = { courseId = null },
-                            label = { Text(stringResource(R.string.deadline_course_none)) },
-                        )
-                        for (course in courses) {
-                            FilterChip(
-                                selected = courseId == course.id,
-                                onClick = { courseId = course.id },
-                                label = {
-                                    Text(
-                                        text = course.code.ifBlank { course.title },
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                },
-                            )
-                        }
-                    }
+        FormSection(
+            header = stringResource(R.string.deadline_reminders_heading),
+            footer = {
+                val notice = when {
+                    !preferences.deadlinesEnabled -> R.string.deadline_reminders_disabled_notice
+                    kind !in preferences.deadlineKinds -> R.string.deadline_kind_disabled_notice
+                    alerts.isEmpty() -> R.string.deadline_no_reminders
+                    !notificationsAllowed -> R.string.deadline_notifications_off_notice
+                    else -> null
                 }
-
-                OutlinedButton(
-                    onClick = { pickingDate = true },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text("${stringResource(R.string.deadline_date_label)}: ${date.displayText()}")
+                if (notice != null) {
+                    Text(stringResource(notice), fontSize = 13.sp, color = colors.inkSecondary)
                 }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        text = stringResource(R.string.deadline_set_time),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.ink,
-                    )
-                    Switch(
-                        checked = hasTime,
-                        onCheckedChange = { checked ->
-                            hasTime = checked
-                            alerts = if (!alertsEdited) {
-                                DeadlineAlert.normalized(preferences.alerts(kind), hasTime = checked)
-                            } else {
-                                DeadlineAlert.normalized(alerts, hasTime = checked)
-                            }
-                        },
-                    )
-                }
-
-                if (hasTime) {
-                    OutlinedButton(
-                        onClick = { pickingTime = true },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("${stringResource(R.string.deadline_time_label)}: ${time.text}")
-                    }
-                }
-
-                // Alerts section
-                HorizontalDivider(thickness = 1.dp, color = colors.rule)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        text = stringResource(R.string.deadline_reminders_heading),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = colors.inkSecondary,
-                    )
-                    Box {
-                        TextButton(onClick = { showAddAlertMenu = true }) {
-                            Text(stringResource(R.string.deadline_add_reminder))
-                        }
-                        DropdownMenu(
-                            expanded = showAddAlertMenu,
-                            onDismissRequest = { showAddAlertMenu = false },
-                        ) {
-                            val presets = if (hasTime) {
-                                listOf(
-                                    DeadlineAlert.minutes(0),
-                                    DeadlineAlert.minutes(30),
-                                    DeadlineAlert.hours(1),
-                                    DeadlineAlert.hours(3),
-                                    DeadlineAlert.days(1),
-                                    DeadlineAlert.weeks(1),
-                                )
-                            } else {
-                                listOf(
-                                    DeadlineAlert.days(0),
-                                    DeadlineAlert.days(1),
-                                    DeadlineAlert.days(2),
-                                    DeadlineAlert.weeks(1),
-                                )
-                            }
-                            for (preset in presets) {
-                                DropdownMenuItem(
-                                    text = { Text(describeDeadlineAlert(preset, hasTime)) },
-                                    onClick = {
-                                        showAddAlertMenu = false
-                                        alertsEdited = true
-                                        alerts = DeadlineAlert.normalized(alerts + preset, hasTime = hasTime)
-                                    },
-                                )
-                            }
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.deadline_alert_custom)) },
-                                onClick = {
-                                    showAddAlertMenu = false
-                                    showCustomAlertDialog = true
-                                },
-                            )
-                        }
-                    }
-                }
-
-                if (!preferences.deadlinesEnabled) {
-                    Text(
-                        text = stringResource(R.string.deadline_reminders_disabled_notice),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.warning,
-                    )
-                } else if (kind !in preferences.deadlineKinds) {
-                    Text(
-                        text = stringResource(R.string.deadline_kind_disabled_notice),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.warning,
-                    )
-                } else if (!notificationsAllowed && alerts.isNotEmpty()) {
-                    Text(
-                        text = stringResource(R.string.deadline_notifications_off_notice),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.warning,
-                    )
+                if (notice == R.string.deadline_notifications_off_notice) {
                     TextButton(onClick = { openNotificationSettings(context) }) {
                         Text(stringResource(R.string.action_open_settings))
                     }
                 }
-
-                if (alerts.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.deadline_no_reminders),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.inkMuted,
-                    )
-                } else {
-                    for (alert in alerts) {
-                        val rawFire = alert.fireDate(
-                            dueDay = date,
-                            dueTime = if (hasTime) time else null,
-                            defaultTime = preferences.allDayTime,
-                            zone = zone,
-                        )
-                        val adjustedFire = preferences.adjusted(rawFire, notAfter = dueInstant, zone = zone)
-                        val passed = !adjustedFire.isAfter(now)
-                        val quietShifted = !passed && adjustedFire != rawFire
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = describeDeadlineAlert(alert, hasTime),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = colors.ink,
-                                )
-                                when {
-                                    passed -> Text(
-                                        text = stringResource(R.string.deadline_alert_already_passed),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = colors.inkMuted,
-                                    )
-                                    quietShifted -> {
-                                        val shiftedZdt = adjustedFire.atZone(zone)
-                                        val shiftedText = TimeOfDay.of(shiftedZdt.hour, shiftedZdt.minute).text
-                                        Text(
-                                            text = "${stringResource(R.string.deadline_alert_after_quiet)} ($shiftedText)",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = colors.accent,
-                                        )
-                                    }
-                                }
-                            }
-                            IconButton(
-                                onClick = {
-                                    alertsEdited = true
-                                    alerts = alerts.filterNot { it == alert }
-                                },
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Close,
-                                    contentDescription = stringResource(R.string.action_remove),
-                                    tint = colors.inkSecondary,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                        }
-                    }
-                }
-
-                OutlinedTextField(
-                    value = note,
-                    onValueChange = { note = it },
-                    label = { Text(stringResource(R.string.deadline_notes_label)) },
-                    minLines = 2,
-                    maxLines = 4,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-
-                if (existing != null) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
+            },
+        ) {
+            for (alert in alerts) {
+                val fire = fireOf(alert)
+                val shown = preferences.adjusted(fire, notAfter = dueInstant, zone = zone)
+                val passed = !shown.isAfter(now)
+                val moved = !passed && shown != fire
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { editingAlert = alert },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(start = 16.dp, top = 10.dp, bottom = 10.dp),
                     ) {
-                        Text(
-                            text = stringResource(R.string.action_done),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.ink,
-                        )
-                        Switch(checked = isDone, onCheckedChange = { isDone = it })
-                    }
-                    if (onDelete != null) {
-                        TextButton(onClick = { confirmDelete = true }) {
-                            Icon(
-                                imageVector = Icons.Rounded.Delete,
-                                contentDescription = null,
-                                tint = colors.danger,
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = stringResource(R.string.deadline_delete),
-                                color = colors.danger,
-                            )
+                        Text(describeDeadlineAlert(alert, hasTime), fontSize = 16.sp)
+                        if (!hasTime) {
+                            alert.timeOfDay?.let {
+                                Text(
+                                    text = stringResource(R.string.deadline_alert_at_fmt, it.displayText(context)),
+                                    fontSize = 12.sp,
+                                    color = colors.inkSecondary,
+                                )
+                            }
                         }
+                        val suffix = when {
+                            passed -> " · " + stringResource(R.string.deadline_alert_already_passed)
+                            moved -> " · " + stringResource(R.string.deadline_alert_after_quiet)
+                            else -> ""
+                        }
+                        Text(
+                            text = reminderDateText(shown, zone) + suffix,
+                            fontSize = 12.sp,
+                            color = if (passed) colors.danger else colors.inkSecondary,
+                        )
+                    }
+                    IconButton(
+                        onClick = {
+                            alertsEdited = true
+                            alerts = alerts.filterNot { it == alert }
+                        },
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = stringResource(R.string.action_remove),
+                            tint = colors.inkSecondary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+                FormDivider()
+            }
+            Box {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showAddAlertMenu = true }
+                        .heightIn(min = 48.dp)
+                        .padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(Icons.Rounded.AddCircle, contentDescription = null, tint = colors.accent)
+                    Text(stringResource(R.string.deadline_add_reminder), fontSize = 16.sp, color = colors.accent)
+                }
+                DropdownMenu(expanded = showAddAlertMenu, onDismissRequest = { showAddAlertMenu = false }) {
+                    for (preset in alertPresets(hasTime)) {
+                        DropdownMenuItem(
+                            text = { Text(describeDeadlineAlert(preset, hasTime)) },
+                            enabled = alerts.none { it.signature == preset.signature },
+                            onClick = {
+                                showAddAlertMenu = false
+                                alertsEdited = true
+                                alerts = DeadlineAlert.normalized(alerts + preset, hasTime = hasTime)
+                            },
+                        )
+                    }
+                    HorizontalDivider()
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.deadline_alert_custom)) },
+                        onClick = {
+                            showAddAlertMenu = false
+                            showCustomAlertDialog = true
+                        },
+                    )
+                }
+            }
+        }
+
+        FormSection {
+            FormTextField(
+                value = note,
+                onValueChange = { note = it },
+                placeholder = stringResource(R.string.deadline_notes_label),
+                singleLine = false,
+                minLines = 2,
+            )
+        }
+
+        if (existing != null) {
+            FormSection {
+                FormToggleRow(
+                    label = stringResource(R.string.action_done),
+                    checked = isDone,
+                    onCheckedChange = { isDone = it },
+                )
+                if (onDelete != null) {
+                    FormDivider()
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { confirmDelete = true }
+                            .heightIn(min = 48.dp)
+                            .padding(horizontal = 16.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        Text(stringResource(R.string.deadline_delete), fontSize = 16.sp, color = colors.danger)
                     }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = title.trim().isNotEmpty(),
-                onClick = {
-                    val saved = Deadline(
-                        id = existing?.id ?: UUID.randomUUID(),
-                        title = title.trim(),
-                        kind = kind,
-                        courseID = courseId,
-                        date = date,
-                        time = if (hasTime) time else null,
-                        isDone = isDone,
-                        note = note.trim(),
-                        alerts = DeadlineAlert.normalized(alerts, hasTime = hasTime),
-                        sourceUID = existing?.sourceUID,
-                    )
-                    onSave(saved)
-                },
-            ) {
-                Text(stringResource(R.string.action_save))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.action_cancel))
-            }
-        },
-    )
+        }
+    }
 
     if (pickingDate) {
         val initialMillis = date.atStartOfDay(ZoneOffset.UTC).toEpochMilli()
@@ -1149,15 +1072,22 @@ internal fun DeadlineEditorDialog(
         )
     }
 
-    if (showCustomAlertDialog) {
+    if (showCustomAlertDialog || editingAlert != null) {
         AlertEditorDialog(
             hasTime = hasTime,
-            onSave = { newAlert ->
+            initial = editingAlert,
+            usualTime = preferences.allDayTime,
+            preview = { reminderDateText(preferences.adjusted(fireOf(it), notAfter = dueInstant, zone = zone), zone) },
+            onSave = { saved ->
                 alertsEdited = true
-                alerts = DeadlineAlert.normalized(alerts + newAlert, hasTime = hasTime)
+                alerts = DeadlineAlert.normalized(alerts.filterNot { it == editingAlert } + saved, hasTime = hasTime)
                 showCustomAlertDialog = false
+                editingAlert = null
             },
-            onDismiss = { showCustomAlertDialog = false },
+            onDismiss = {
+                showCustomAlertDialog = false
+                editingAlert = null
+            },
         )
     }
 
@@ -1601,125 +1531,179 @@ fun deadlineKindLabel(kind: DeadlineKind): String = when (kind) {
 
 fun DeadlineKind.indicatorColor(colors: KitbagColors): Color = color(colors.isDark)
 
+/** "1 day before", "30 minutes before", "When it is due", "On the day". */
 @Composable
 fun describeDeadlineAlert(
     alert: DeadlineAlert,
-    hasTime: Boolean = true,
+    /** Tells a deadline with a time from one without; null when not known, where the unit decides. */
+    hasTime: Boolean? = true,
 ): String {
-    val base = when {
-        alert.amount == 0 && hasTime -> stringResource(R.string.deadline_alert_when_due)
-        alert.amount == 0 -> stringResource(R.string.deadline_alert_on_day)
-        else -> when (alert.unit) {
-            DeadlineAlert.Unit.MINUTES -> stringResource(R.string.deadline_alert_minutes_before_fmt, alert.amount)
-            DeadlineAlert.Unit.HOURS -> stringResource(R.string.deadline_alert_hours_before_fmt, alert.amount)
-            DeadlineAlert.Unit.DAYS -> pluralStringResource(R.plurals.deadline_alert_days_before, alert.amount, alert.amount)
-            DeadlineAlert.Unit.WEEKS -> pluralStringResource(R.plurals.deadline_alert_weeks_before, alert.amount, alert.amount)
-        }
+    if (alert.amount == 0) {
+        val timed = hasTime ?: !alert.unit.isWholeDays
+        return stringResource(if (timed) R.string.deadline_alert_when_due else R.string.deadline_alert_on_day)
     }
-    return if (!hasTime && alert.timeOfDay != null) {
-        "$base (${alert.timeOfDay!!.text})"
-    } else {
-        base
+    val plural = when (alert.unit) {
+        DeadlineAlert.Unit.MINUTES -> R.plurals.deadline_alert_minutes_before
+        DeadlineAlert.Unit.HOURS -> R.plurals.deadline_alert_hours_before
+        DeadlineAlert.Unit.DAYS -> R.plurals.deadline_alert_days_before
+        DeadlineAlert.Unit.WEEKS -> R.plurals.deadline_alert_weeks_before
     }
+    return pluralStringResource(plural, alert.amount, alert.amount)
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** The usual choices of when to be reminded. */
+private fun alertPresets(hasTime: Boolean): List<DeadlineAlert> = if (hasTime) {
+    listOf(
+        DeadlineAlert.minutes(0),
+        DeadlineAlert.minutes(5),
+        DeadlineAlert.minutes(15),
+        DeadlineAlert.minutes(30),
+        DeadlineAlert.hours(1),
+        DeadlineAlert.hours(2),
+        DeadlineAlert.days(1),
+        DeadlineAlert.days(2),
+        DeadlineAlert.weeks(1),
+    )
+} else {
+    listOf(
+        DeadlineAlert.days(0),
+        DeadlineAlert.days(1),
+        DeadlineAlert.days(2),
+        DeadlineAlert.days(3),
+        DeadlineAlert.weeks(1),
+    )
+}
+
+private fun reminderDateText(moment: Instant, zone: ZoneId): String =
+    java.time.format.DateTimeFormatter
+        .ofPattern(android.text.format.DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEMMMdjm"), Locale.getDefault())
+        .format(moment.atZone(zone))
+
+/** Changes one alert: how long before, and for a deadline with no time, at what time of the day. */
 @Composable
 fun AlertEditorDialog(
-    hasTime: Boolean,
+    /** Null where the alerts serve deadlines both with and without a time (the ones a kind starts with). */
+    hasTime: Boolean?,
     initial: DeadlineAlert? = null,
+    usualTime: TimeOfDay = TimeOfDay.USUAL_REMINDER,
+    preview: ((DeadlineAlert) -> String)? = null,
     onSave: (DeadlineAlert) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val colors = LocalKitbagColors.current
-    val availableUnits = if (hasTime) {
-        DeadlineAlert.Unit.entries
-    } else {
+    val context = LocalContext.current
+    val units = if (hasTime == false) {
         DeadlineAlert.Unit.entries.filter { it.isWholeDays }
+    } else {
+        DeadlineAlert.Unit.entries
     }
-    var amountText by remember { mutableStateOf((initial?.amount ?: 1).toString()) }
-    var unit by remember {
+    var amountText by rememberSaveable { mutableStateOf((initial?.amount ?: 1).toString()) }
+    var unit by rememberSaveable {
         mutableStateOf(
-            initial?.unit?.takeIf { it in availableUnits }
-                ?: if (hasTime) DeadlineAlert.Unit.HOURS else DeadlineAlert.Unit.DAYS,
+            initial?.unit?.takeIf { it in units }
+                ?: if (hasTime == false) DeadlineAlert.Unit.DAYS else DeadlineAlert.Unit.HOURS,
         )
     }
-    var customTimeEnabled by remember { mutableStateOf(!hasTime && initial?.timeOfDay != null) }
-    var customTime by remember { mutableStateOf(initial?.timeOfDay ?: TimeOfDay.USUAL_REMINDER) }
-    var pickingCustomTime by remember { mutableStateOf(false) }
+    var ownTimeMinutes by rememberSaveable { mutableStateOf(initial?.timeOfDay?.minutes) }
+    var pickingTime by remember { mutableStateOf(false) }
 
-    val parsedAmount = amountText.toIntOrNull()?.coerceIn(0, 999)
+    // The most a unit can count to: 999 minutes (a little over sixteen hours), 99 of the others.
+    val largest = if (unit == DeadlineAlert.Unit.MINUTES) 999 else 99
+    val amount = amountText.toIntOrNull()?.coerceAtMost(largest)
+    // Only a reminder counted in days for a deadline with no time has a time of day to choose.
+    val usesTimeOfDay = hasTime != true && unit.isWholeDays
+    val ownTime = ownTimeMinutes?.let { TimeOfDay(it / 60, it % 60) }
+    val alert = DeadlineAlert(amount = amount ?: 0, unit = unit, timeOfDay = if (usesTimeOfDay) ownTime else null)
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.deadline_alert_editor_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.deadline_alert_how_long),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.inkSecondary,
+                )
                 OutlinedTextField(
                     value = amountText,
                     onValueChange = { raw -> amountText = raw.filter { it in '0'..'9' }.take(3) },
-                    label = { Text(stringResource(R.string.deadline_alert_amount)) },
+                    supportingText = { Text(describeDeadlineAlert(alert, hasTime)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    for (u in availableUnits) {
-                        val unitLabel = when (u) {
-                            DeadlineAlert.Unit.MINUTES -> stringResource(R.string.deadline_alert_unit_minutes)
-                            DeadlineAlert.Unit.HOURS -> stringResource(R.string.deadline_alert_unit_hours)
-                            DeadlineAlert.Unit.DAYS -> stringResource(R.string.deadline_alert_unit_days)
-                            DeadlineAlert.Unit.WEEKS -> stringResource(R.string.deadline_alert_unit_weeks)
-                        }
-                        FilterChip(
-                            selected = unit == u,
-                            onClick = { unit = u },
-                            label = { Text(unitLabel) },
+                SegmentedControl(
+                    options = units,
+                    selected = unit,
+                    label = {
+                        stringResource(
+                            when (it) {
+                                DeadlineAlert.Unit.MINUTES -> R.string.deadline_alert_unit_minutes
+                                DeadlineAlert.Unit.HOURS -> R.string.deadline_alert_unit_hours
+                                DeadlineAlert.Unit.DAYS -> R.string.deadline_alert_unit_days
+                                DeadlineAlert.Unit.WEEKS -> R.string.deadline_alert_unit_weeks
+                            },
                         )
-                    }
+                    },
+                    onSelect = { unit = it },
+                )
+                if (hasTime != true && unit.isWholeDays) {
+                    Text(
+                        text = stringResource(R.string.deadline_alert_zero_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.inkSecondary,
+                    )
                 }
-                if (!hasTime) {
+                if (usesTimeOfDay) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(
-                            text = stringResource(R.string.deadline_set_time),
+                            text = stringResource(R.string.deadline_alert_usual_time_fmt, usualTime.displayText(context)),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = colors.ink,
+                            modifier = Modifier.weight(1f),
                         )
-                        Switch(checked = customTimeEnabled, onCheckedChange = { customTimeEnabled = it })
+                        Switch(
+                            checked = ownTime == null,
+                            onCheckedChange = { usual -> ownTimeMinutes = if (usual) null else usualTime.minutes },
+                        )
                     }
-                    if (customTimeEnabled) {
-                        OutlinedButton(
-                            onClick = { pickingCustomTime = true },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text("${stringResource(R.string.deadline_time_label)}: ${customTime.text}")
+                    if (ownTime != null) {
+                        OutlinedButton(onClick = { pickingTime = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text("${stringResource(R.string.deadline_time_label)}: ${ownTime.displayText(context)}")
                         }
+                    }
+                    Text(
+                        text = stringResource(R.string.deadline_alert_time_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.inkSecondary,
+                    )
+                }
+                if (preview != null) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = stringResource(R.string.deadline_alert_reminds_you),
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = preview(alert),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.inkSecondary,
+                        )
                     }
                 }
             }
         },
         confirmButton = {
-            TextButton(
-                enabled = parsedAmount != null,
-                onClick = {
-                    val amt = parsedAmount ?: return@TextButton
-                    onSave(
-                        DeadlineAlert(
-                            amount = amt,
-                            unit = unit,
-                            timeOfDay = if (!hasTime && customTimeEnabled) customTime else null,
-                        ),
-                    )
-                },
-            ) {
-                Text(stringResource(R.string.action_save))
+            TextButton(enabled = amount != null, onClick = { onSave(alert) }) {
+                Text(stringResource(R.string.action_done))
             }
         },
         dismissButton = {
@@ -1729,14 +1713,14 @@ fun AlertEditorDialog(
         },
     )
 
-    if (pickingCustomTime) {
+    if (pickingTime) {
         KitbagTimePickerDialog(
-            initial = customTime,
+            initial = ownTime ?: usualTime,
             onPicked = { picked ->
-                customTime = picked
-                pickingCustomTime = false
+                ownTimeMinutes = picked.minutes
+                pickingTime = false
             },
-            onDismiss = { pickingCustomTime = false },
+            onDismiss = { pickingTime = false },
         )
     }
 }

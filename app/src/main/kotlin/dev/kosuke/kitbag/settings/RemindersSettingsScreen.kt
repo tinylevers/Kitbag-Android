@@ -684,7 +684,7 @@ private fun KindDefaultAlertsDialog(
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Text(
-                                text = describeDeadlineAlert(alert, hasTime = true),
+                                text = describeDeadlineAlert(alert, hasTime = null),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = colors.ink,
                             )
@@ -722,7 +722,7 @@ private fun KindDefaultAlertsDialog(
 
     if (addingAlert) {
         AlertEditorDialog(
-            hasTime = true,
+            hasTime = null,
             onSave = { newAlert ->
                 alerts = DeadlineAlert.normalized(alerts + newAlert, hasTime = null)
                 addingAlert = false

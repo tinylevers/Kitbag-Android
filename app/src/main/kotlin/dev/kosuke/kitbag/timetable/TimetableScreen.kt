@@ -73,6 +73,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.kosuke.kitbag.R
 import dev.kosuke.kitbag.calendar.DeadlineEditorDialog
+import dev.kosuke.kitbag.calendar.courseChoices
 import dev.kosuke.kitbag.calendar.DeadlineStore
 import dev.kosuke.kitbag.calendar.NotificationPreferencesStore
 import dev.kosuke.kitbag.core.Course
@@ -568,7 +569,11 @@ fun TimetableScreen(
             DeadlineEditorDialog(
                 existing = existing,
                 defaultDate = LocalDate.from(now, zone),
-                courses = library.ordered.flatMap { it.courses }.distinctBy { it.id },
+                courses = courseChoices(
+                    activeTerm,
+                    existing?.courseID ?: courseId,
+                    library.ordered.flatMap { it.courses }.associateBy { it.id },
+                ),
                 preferences = preferences,
                 now = now,
                 zone = zone,

@@ -145,6 +145,21 @@ fun KitbagTheme(
                 outline = colors.ruleStrong,
                 outlineVariant = colors.rule,
                 error = colors.danger,
+                // Dialogs, menus, sheets and chips take these; left alone they are Material's lavender.
+                surfaceTint = colors.accent,
+                secondaryContainer = colors.accentSoft,
+                onSecondaryContainer = colors.ink,
+                tertiary = colors.accent,
+                onTertiary = colors.onAccent,
+                tertiaryContainer = colors.accentSoft,
+                onTertiaryContainer = colors.ink,
+                surfaceDim = colors.backgroundSecondary,
+                surfaceBright = colors.surface,
+                surfaceContainerLowest = colors.surface,
+                surfaceContainerLow = colors.surface,
+                surfaceContainer = colors.surface,
+                surfaceContainerHigh = colors.backgroundSecondary,
+                surfaceContainerHighest = colors.surfaceElevated,
             )
         } else {
             lightColorScheme(
@@ -163,6 +178,21 @@ fun KitbagTheme(
                 outline = colors.ruleStrong,
                 outlineVariant = colors.rule,
                 error = colors.danger,
+                // Dialogs, menus, sheets and chips take these; left alone they are Material's lavender.
+                surfaceTint = colors.accent,
+                secondaryContainer = colors.accentSoft,
+                onSecondaryContainer = colors.ink,
+                tertiary = colors.accent,
+                onTertiary = colors.onAccent,
+                tertiaryContainer = colors.accentSoft,
+                onTertiaryContainer = colors.ink,
+                surfaceDim = colors.backgroundSecondary,
+                surfaceBright = colors.surface,
+                surfaceContainerLowest = colors.surface,
+                surfaceContainerLow = colors.surface,
+                surfaceContainer = colors.surface,
+                surfaceContainerHigh = colors.backgroundSecondary,
+                surfaceContainerHighest = colors.surfaceElevated,
             )
         }
     }

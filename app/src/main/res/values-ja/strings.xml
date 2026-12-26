@@ -319,13 +319,16 @@
     <string name="deadline_kind_disabled_notice">設定 &gt; リマインダでこの種別の通知がオフになっています．</string>
     <string name="deadline_alert_when_due">締切時刻</string>
     <string name="deadline_alert_on_day">当日</string>
-    <string name="deadline_alert_minutes_before_fmt">%1$d 分前</string>
-    <string name="deadline_alert_hours_before_fmt">%1$d 時間前</string>
+    <string name="deadline_alert_how_long">何分前・何日前か</string>
+    <string name="deadline_alert_zero_hint">0 にすると当日になります．</string>
+    <string name="deadline_alert_usual_time_fmt">いつもの時刻（%1$s）</string>
+    <string name="deadline_alert_time_hint">時刻のない締め切りでは，この時刻に通知します．</string>
+    <string name="deadline_alert_reminds_you">通知される日時</string>
+    <string name="deadline_alert_at_fmt">%1$s</string>
     <string name="deadline_alert_already_passed">経過済み</string>
     <string name="deadline_alert_after_quiet">おやすみ時間後</string>
     <string name="deadline_alert_custom">カスタム…</string>
     <string name="deadline_alert_editor_title">通知タイミング</string>
-    <string name="deadline_alert_amount">数値</string>
     <string name="deadline_alert_unit_minutes">分</string>
     <string name="deadline_alert_unit_hours">時間</string>
     <string name="deadline_alert_unit_days">日</string>
@@ -597,6 +600,12 @@
     <string name="calendar_month_year_pattern">yyyy年M月</string>
     <string name="deadline_notifications_off_notice">通知がオフのため，知らせは表示されません．</string>
     <string name="action_open_settings">設定を開く</string>
+    <plurals name="deadline_alert_minutes_before">
+        <item quantity="other">%1$d分前</item>
+    </plurals>
+    <plurals name="deadline_alert_hours_before">
+        <item quantity="other">%1$d時間前</item>
+    </plurals>
     <plurals name="deadline_alert_days_before">
         <item quantity="other">%1$d 日前</item>
     </plurals>

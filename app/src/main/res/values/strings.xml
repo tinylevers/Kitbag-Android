@@ -319,13 +319,16 @@
     <string name="deadline_kind_disabled_notice">Reminders for this kind of deadline are turned off in Settings &gt; Reminders.</string>
     <string name="deadline_alert_when_due">When it is due</string>
     <string name="deadline_alert_on_day">On the day</string>
-    <string name="deadline_alert_minutes_before_fmt">%1$d min before</string>
-    <string name="deadline_alert_hours_before_fmt">%1$d hr before</string>
+    <string name="deadline_alert_how_long">How long before</string>
+    <string name="deadline_alert_zero_hint">Zero means on the day itself.</string>
+    <string name="deadline_alert_usual_time_fmt">Usual time (%1$s)</string>
+    <string name="deadline_alert_time_hint">For a deadline with no time, the reminder comes at this time of the day.</string>
+    <string name="deadline_alert_reminds_you">Reminds you</string>
+    <string name="deadline_alert_at_fmt">at %1$s</string>
     <string name="deadline_alert_already_passed">already passed</string>
     <string name="deadline_alert_after_quiet">after quiet hours</string>
     <string name="deadline_alert_custom">Custom…</string>
     <string name="deadline_alert_editor_title">Reminder</string>
-    <string name="deadline_alert_amount">Amount</string>
     <string name="deadline_alert_unit_minutes">Minutes</string>
     <string name="deadline_alert_unit_hours">Hours</string>
     <string name="deadline_alert_unit_days">Days</string>
@@ -597,6 +600,14 @@
     <string name="calendar_month_year_pattern">MMMM yyyy</string>
     <string name="deadline_notifications_off_notice">Notifications are off, so no reminder will appear.</string>
     <string name="action_open_settings">Open settings</string>
+    <plurals name="deadline_alert_minutes_before">
+        <item quantity="one">%1$d minute before</item>
+        <item quantity="other">%1$d minutes before</item>
+    </plurals>
+    <plurals name="deadline_alert_hours_before">
+        <item quantity="one">%1$d hour before</item>
+        <item quantity="other">%1$d hours before</item>
+    </plurals>
     <plurals name="deadline_alert_days_before">
         <item quantity="one">%1$d day before</item>
         <item quantity="other">%1$d days before</item>
