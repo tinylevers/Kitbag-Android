@@ -455,6 +455,8 @@ class SubscriptionStore(
                     val text = subscriptionsFile.readText(Charsets.UTF_8)
                     CoreJson.json.decodeFromString(ListSerializer(CalendarSubscription.serializer()), text)
                 } catch (_: Exception) {
+                    // Keep the file: the next save would otherwise replace the subscriptions with an empty list.
+                    AppFiles.setAsideUnreadable(subscriptionsFile)
                     emptyList()
                 }
             } else {

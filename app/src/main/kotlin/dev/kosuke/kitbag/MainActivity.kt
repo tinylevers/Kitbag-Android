@@ -34,6 +34,7 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewModelScope
@@ -59,6 +60,7 @@ import dev.kosuke.kitbag.calendar.SubscriptionStore
 import dev.kosuke.kitbag.gpa.GradeScaleStore
 import dev.kosuke.kitbag.home.HomeScreen
 import dev.kosuke.kitbag.home.LayoutStore
+import dev.kosuke.kitbag.home.ModuleId
 import dev.kosuke.kitbag.home.ModuleRoute
 import dev.kosuke.kitbag.home.ModuleScreen
 import dev.kosuke.kitbag.home.SubscribedTodayItem
@@ -96,7 +98,10 @@ import java.util.UUID
 /**
  * Retained application ViewModel owning Kitbag's persistent stores and active module navigation.
  */
-class KitbagViewModel(application: Application) : AndroidViewModel(application) {
+class KitbagViewModel(
+    application: Application,
+    private val savedState: SavedStateHandle,
+) : AndroidViewModel(application) {
     private val keyValueStore = SharedPreferencesKeyValueStore(
         application.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE),
     )
@@ -137,7 +142,12 @@ class KitbagViewModel(application: Application) : AndroidViewModel(application) 
     val backupManager: BackupManager = BackupManager.forContext(application, keyValueStore)
     val backupFolderStore: BackupFolderStore = BackupFolderStore(keyValueStore)
 
-    private val _currentRoute = MutableStateFlow<ModuleRoute?>(null)
+    // The open screen is saved, so that it is still open after Android has ended the process in the background.
+    private val _currentRoute = MutableStateFlow(
+        savedState.get<String>(KEY_ROUTE)
+            ?.let { name -> ModuleId.entries.firstOrNull { it.name == name } }
+            ?.let(ModuleRoute::fromModuleId),
+    )
     val currentRoute: StateFlow<ModuleRoute?> = _currentRoute.asStateFlow()
 
     private val _initialNoteId = MutableStateFlow<UUID?>(null)
@@ -160,6 +170,9 @@ class KitbagViewModel(application: Application) : AndroidViewModel(application) 
     val askNotificationAccess: StateFlow<Boolean> = _askNotificationAccess.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            _currentRoute.collect { savedState[KEY_ROUTE] = it?.moduleId?.name }
+        }
         viewModelScope.launch(Dispatchers.IO) {
             combine(
                 timetableStore.library,
@@ -404,6 +417,7 @@ class KitbagViewModel(application: Application) : AndroidViewModel(application) 
 
     companion object {
         private const val PREFS_NAME = "kitbag_preferences"
+        private const val KEY_ROUTE = "kitbag.route"
         private const val EXTRA_INTENT_CONSUMED = "dev.kosuke.kitbag.extra.INTENT_CONSUMED"
         private const val KEY_NOTIFICATION_ACCESS_ASKED = "kitbag.reminders.accessAsked"
     }
@@ -460,6 +474,7 @@ class MainActivity : AppCompatActivity() {
                             vm.refreshClock()
                             vm.syncLocaleAndWidgets()
                             vm.reloadFromBackground(runDailyBackupAfter = true)
+                            vm.refreshStaleSubscriptions()
                             vm.refreshWeatherIfNeeded(force = false)
                         }
                         Lifecycle.Event.ON_STOP -> {

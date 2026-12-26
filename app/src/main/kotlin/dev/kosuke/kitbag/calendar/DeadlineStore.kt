@@ -51,7 +51,7 @@ class DeadlineStore(
     internal fun <T> withFileLock(block: () -> T): T = synchronized(ioLock) { block() }
 
     fun upsert(deadline: Deadline) = synchronized(ioLock) {
-        persist(_book.value.upserted(deadline))
+        persist(latest().upserted(deadline))
     }
 
     fun add(deadline: Deadline) = synchronized(ioLock) {
@@ -60,7 +60,7 @@ class DeadlineStore(
 
     fun importDeadlines(deadlines: List<Deadline>) = synchronized(ioLock) {
         if (deadlines.isEmpty()) return@synchronized
-        var next = _book.value
+        var next = latest()
         for (deadline in deadlines) {
             next = next.upserted(deadline)
         }
@@ -68,18 +68,18 @@ class DeadlineStore(
     }
 
     fun setDone(id: UUID, done: Boolean) = synchronized(ioLock) {
-        val current = _book.value.deadlines.firstOrNull { it.id == id } ?: return@synchronized
+        val current = latest().deadlines.firstOrNull { it.id == id } ?: return@synchronized
         if (current.isDone == done) return@synchronized
         persist(_book.value.upserted(current.copy(isDone = done)))
     }
 
     fun toggleDone(id: UUID) = synchronized(ioLock) {
-        val current = _book.value.deadlines.firstOrNull { it.id == id } ?: return@synchronized
+        val current = latest().deadlines.firstOrNull { it.id == id } ?: return@synchronized
         persist(_book.value.upserted(current.copy(isDone = !current.isDone)))
     }
 
     fun remove(id: UUID) = synchronized(ioLock) {
-        val next = _book.value.removed(id)
+        val next = latest().removed(id)
         if (next == _book.value) return@synchronized
         persist(next)
     }
@@ -91,6 +91,15 @@ class DeadlineStore(
     fun dismissNotices() {
         _setAsideUnreadableFile.value = false
         _lastSaveFailed.value = false
+    }
+
+    /**
+     * The book to change. A notification or widget action may have written the file through another store since
+     * this one read it, so it is read again, unless what is in memory could not be saved.
+     */
+    private fun latest(): DeadlineBook {
+        if (!_lastSaveFailed.value) loadFromDisk()
+        return _book.value
     }
 
     private fun loadFromDisk() {

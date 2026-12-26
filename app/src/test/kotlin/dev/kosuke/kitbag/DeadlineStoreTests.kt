@@ -41,6 +41,21 @@ class DeadlineStoreTests {
     }
 
     @Test
+    fun keepsAChangeMadeThroughAnotherStore(@TempDir tempDir: Path) {
+        val essay = Deadline(title = "Essay", date = LocalDate(2026, 10, 25))
+        val screen = DeadlineStore(dataDir = tempDir.toFile())
+        screen.upsert(essay)
+
+        // A notification action marks it done while the screen still holds the old list.
+        DeadlineStore(dataDir = tempDir.toFile()).setDone(essay.id, true)
+        screen.upsert(Deadline(title = "Quiz", date = LocalDate(2026, 10, 26)))
+
+        val saved = DeadlineStore(dataDir = tempDir.toFile()).book.value
+        assertEquals(2, saved.deadlines.size)
+        assertTrue(saved.deadline(essay.id)!!.isDone)
+    }
+
+    @Test
     fun setsAsideUnreadableDeadlinesFileWithoutOverwriting(@TempDir tempDir: Path) {
         val dataDir = tempDir.toFile()
         val file = File(dataDir, DeadlineStore.FILE_NAME)
