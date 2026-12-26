@@ -10,6 +10,12 @@ An Android app (Kotlin + Jetpack Compose) that gathers a student's everyday tool
 
 No account, no analytics, no advertising, no location permission, and no server of its own. All timetables, deadlines, notes, and grades stay on your device. Network access is used only for Open-Meteo weather (by chosen place name), place name search, and calendar URLs you explicitly subscribe to (stored encrypted via Android Keystore). See [`PRIVACY.md`](PRIVACY.md).
 
+## Backups and the iOS app
+
+A `.kitbag` backup made on Android restores on Android. A backup made by the iOS app can be restored on Android, but the
+iOS app cannot open a backup made on Android. Kitbag does not use Google's cloud backup, so make a `.kitbag` backup (or
+turn on the daily one) before changing phones.
+
 ## Build and test
 
 Requires JDK 21 and the Android SDK (`ANDROID_HOME`).

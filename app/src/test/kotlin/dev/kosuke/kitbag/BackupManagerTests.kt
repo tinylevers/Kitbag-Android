@@ -3,6 +3,9 @@ package dev.kosuke.kitbag
 import dev.kosuke.kitbag.backup.BackupFailure
 import dev.kosuke.kitbag.backup.BackupManager
 import dev.kosuke.kitbag.core.BackupArchive
+import dev.kosuke.kitbag.gpa.GradeScaleStore
+import dev.kosuke.kitbag.home.LayoutStore
+import dev.kosuke.kitbag.home.TodaySection
 import dev.kosuke.kitbag.support.DataUseStore
 import dev.kosuke.kitbag.support.InMemoryKeyValueStore
 import org.junit.jupiter.api.Assertions.assertArrayEquals
@@ -185,6 +188,43 @@ class BackupManagerTests {
         assertEquals("ja", storage.getString("kitbag.language"))
         assertEquals(placeJson, storage.getString("weather.place"))
         assertEquals("""{"months":{"2026-11":{"weather":42}}}""", storage.getString(DataUseStore.KEY_USAGE))
+    }
+
+    @Test
+    fun restoreReadsTodayLayoutAndGradingSystemsFromAnIosBackup() {
+        val kitbagDir = tempDir.resolve("kitbag-from-ios").toFile().apply { mkdirs() }
+        val storage = InMemoryKeyValueStore()
+        val manager = BackupManager(
+            kitbagDir = kitbagDir,
+            storage = storage,
+            safetySnapshotsDir = tempDir.resolve("safety-from-ios").toFile(),
+        )
+        val section = TodaySection.entries.first()
+        fun data(json: String) = Base64.getEncoder().encodeToString(json.toByteArray(Charsets.UTF_8))
+        val layout = data("""{"order":[],"hidden":["${section.rawValue}"]}""")
+        val scales = data("""[{"id":"my-scale","name":"Mine","grades":[{"label":"A","points":4,"earnsCredit":true}]}]""")
+        val plistFile = tempDir.resolve("settings.plist").toFile().apply {
+            writeText(
+                """<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict>""" +
+                    "<key>kitbag.layout.sections</key><data>$layout</data>" +
+                    "<key>kitbag.customGradeScales</key><data>$scales</data>" +
+                    "</dict></plist>",
+            )
+        }
+        val archive = tempDir.resolve("from-ios.kitbag")
+        BackupArchive.write(files = listOf("settings.plist" to plistFile.toPath()), to = archive)
+
+        manager.restore(archive)
+
+        assertTrue(LayoutStore(storage).isSectionHidden(section))
+        val gradeScales = GradeScaleStore(
+            storage = storage,
+            file = File(kitbagDir, "grade-scales.json"),
+            termsProvider = { emptyList() },
+        )
+        assertTrue(gradeScales.allSelectableScales().any { it.id == "my-scale" })
+        assertNull(storage.getString("kitbag.layout.sections"))
+        assertNull(storage.getString("kitbag.customGradeScales"))
     }
 
     @Test

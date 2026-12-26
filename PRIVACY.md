@@ -11,13 +11,14 @@ Kitbag has no account, no analytics, no advertising, and no server of its own. N
 - **Notifications**: scheduled locally on-device; no push notification server is used.
 - **Data usage meter**: bytes transferred by Kitbag's own weather and calendar requests are counted locally and left out of backups.
 - **Backups**: `.kitbag` files are written only where you choose (via Android Storage Access Framework) and are never uploaded by Kitbag.
+- **Android's own backup**: Kitbag opts out of Google's cloud backup, so none of the above is copied to your Google account. Android's direct phone-to-phone transfer may still copy it to your new phone, without the subscribed calendar addresses.
 
 ## What goes over the network
 
 | Destination | What | Why |
 |---|---|---|
 | `api.open-meteo.com` ([Open-Meteo](https://open-meteo.com/)) | Latitude/longitude of your chosen weather place (never your GPS position) | Weather forecast & recent past hours |
-| Place name search (Android platform `Geocoder` or Open-Meteo Geocoding API) | The place name you type | Choosing a weather city by name |
+| Open-Meteo Geocoding API (`geocoding-api.open-meteo.com`) | The place name you type | Choosing a weather city by name |
 | Subscribed calendar URLs you enter | Standard HTTP GET (no disk cache, no identifier) | Showing Canvas / Google calendar events |
 
 ## Permissions

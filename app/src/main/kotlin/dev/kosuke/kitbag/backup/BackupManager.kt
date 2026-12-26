@@ -1,6 +1,7 @@
 package dev.kosuke.kitbag.backup
 
 import android.content.Context
+import dev.kosuke.kitbag.home.LayoutStore
 import dev.kosuke.kitbag.core.BackupArchive
 import dev.kosuke.kitbag.core.CoreJson
 import dev.kosuke.kitbag.core.DeadlineBook
@@ -276,6 +277,15 @@ class BackupManager(
                     throw BackupFailure.IoError("Failed to read $SETTINGS_JSON_PATH", e)
                 }
                 parsedSettings.putAll(parseSettingsJson(bytes))
+            }
+
+            // The iOS app keeps the Today order and custom grading systems under settings keys of its own.
+            parsedSettings.remove(IOS_KEY_TODAY_SECTIONS)?.let { parsedSettings.putIfAbsent(LayoutStore.KEY_SECTIONS, it) }
+            val iosScales = parsedSettings.remove(IOS_KEY_GRADE_SCALES) as? String
+            if (iosScales != null && GRADE_SCALES_FILE !in stagedDataBytes) {
+                val bytes = iosScales.toByteArray(Charsets.UTF_8)
+                validateDataFileSchema(GRADE_SCALES_FILE, bytes)
+                stagedDataBytes[GRADE_SCALES_FILE] = bytes
             }
 
             // Create permanent pre-restore safety snapshot before modifying any live files or settings.
@@ -763,6 +773,9 @@ class BackupManager(
         private const val ATTACHMENTS_ARCHIVE_PREFIX = "attachments/"
         private const val SETTINGS_JSON_PATH = "settings.json"
         private const val SETTINGS_PLIST_PATH = "settings.plist"
+        private const val IOS_KEY_TODAY_SECTIONS = "kitbag.layout.sections"
+        private const val IOS_KEY_GRADE_SCALES = "kitbag.customGradeScales"
+        private const val GRADE_SCALES_FILE = "grade-scales.json"
 
         private val dirLocks = ConcurrentHashMap<String, Any>()
 
@@ -775,7 +788,7 @@ class BackupManager(
             "timetables.json",
             "deadlines.json",
             "notes.json",
-            "grade-scales.json",
+            GRADE_SCALES_FILE,
         )
 
         private val EXPECTED_EXACT_PATHS = setOf(

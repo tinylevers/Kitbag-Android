@@ -234,8 +234,9 @@ fun BackupScreen(
         }
     }
 
-    BackHandler(enabled = !isBusy) {
-        onBack()
+    // Stays enabled while busy, so that Back cannot leave the screen in the middle of an export or restore.
+    BackHandler {
+        if (!isBusy) onBack()
     }
 
     val exportLauncher = rememberLauncherForActivityResult(
@@ -654,30 +655,34 @@ fun BackupScreen(
                                 clearLocalPending(deleteFile = false)
                             }
                             isBusy = true
+                            // The whole sequence has to finish even if this screen is closed or recreated:
+                            // without the reload, stale data in memory would overwrite the restored files.
                             scope.launch {
-                                val restoreOutcome = withContext(NonCancellable + Dispatchers.IO) {
-                                    try {
-                                        runCatching { backupManager.restore(stagedFile.toPath()) }
-                                    } finally {
-                                        runCatching { stagedFile.delete() }
+                                withContext(NonCancellable) {
+                                    val restoreOutcome = withContext(NonCancellable + Dispatchers.IO) {
+                                        try {
+                                            runCatching { backupManager.restore(stagedFile.toPath()) }
+                                        } finally {
+                                            runCatching { stagedFile.delete() }
+                                        }
                                     }
-                                }
 
-                                if (restoreOutcome.isSuccess) {
-                                    onRestored()
-                                    safetySnapshots = withContext(Dispatchers.IO) {
-                                        backupManager.listSafetySnapshots()
-                                    }
-                                    statusBanner = BackupStatusBanner.RestoreSuccess
-                                } else {
-                                    val err = restoreOutcome.exceptionOrNull()
-                                    statusBanner = if (err is BackupFailure) {
-                                        bannerForFailure(err)
+                                    if (restoreOutcome.isSuccess) {
+                                        onRestored()
+                                        safetySnapshots = withContext(Dispatchers.IO) {
+                                            backupManager.listSafetySnapshots()
+                                        }
+                                        statusBanner = BackupStatusBanner.RestoreSuccess
                                     } else {
-                                        BackupStatusBanner.RestoreFailed
+                                        val err = restoreOutcome.exceptionOrNull()
+                                        statusBanner = if (err is BackupFailure) {
+                                            bannerForFailure(err)
+                                        } else {
+                                            BackupStatusBanner.RestoreFailed
+                                        }
                                     }
+                                    isBusy = false
                                 }
-                                isBusy = false
                             }
                         },
                     ) {
