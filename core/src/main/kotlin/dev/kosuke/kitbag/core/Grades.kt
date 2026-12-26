@@ -87,7 +87,11 @@ data class GradeScale(
                 Grade("D", 1.0),
                 Grade("F", 0.0),
                 Grade("S", null, earnsCredit = true),
+                Grade("CR", null, earnsCredit = true),
+                Grade("P", null, earnsCredit = true),
                 Grade("U", null, earnsCredit = false),
+                Grade("N", null, earnsCredit = false),
+                Grade("I", null, earnsCredit = false),
             ),
         )
 
@@ -110,6 +114,8 @@ data class GradeScale(
                 Grade("F", 0.0),
                 Grade("P", null, earnsCredit = true),
                 Grade("NP", null, earnsCredit = false),
+                Grade("I", null, earnsCredit = false),
+                Grade("W", null, earnsCredit = false),
             ),
         )
 
@@ -123,6 +129,7 @@ data class GradeScale(
                 Grade("C", 1.0),
                 Grade("D", 0.0),
                 Grade("P", null, earnsCredit = true),
+                Grade("I", null, earnsCredit = false),
             ),
         )
 
@@ -136,6 +143,8 @@ data class GradeScale(
                 Grade("C", 1.0),
                 Grade("D", 0.0),
                 Grade("P", null, earnsCredit = true),
+                Grade("F", null, earnsCredit = false),
+                Grade("I", null, earnsCredit = false),
             ),
         )
 
