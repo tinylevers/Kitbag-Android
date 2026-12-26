@@ -1,5 +1,30 @@
 package dev.kosuke.kitbag.weather
 
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.ExperimentalMaterial3Api
+import dev.kosuke.kitbag.theme.LocalKitbagTitleFont
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.rounded.WbTwilight
+import androidx.compose.material.icons.rounded.WaterDrop
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.Thermostat
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Opacity
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Cyclone
+import androidx.compose.material.icons.rounded.Cloud
+import androidx.compose.material.icons.rounded.Air
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import android.text.format.DateFormat
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import androidx.compose.foundation.BorderStroke
@@ -34,13 +59,10 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.LocationCity
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Navigation
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.Button
@@ -128,6 +150,7 @@ private val RAIN_CYAN = Color(0xFF06B6D4)
  * -7..+10 day strip, draggable Compose Canvas hourly chart, 12-row hourly table,
  * 8 interactive metric detail sheets, and Open-Meteo CC BY 4.0 attribution.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WeatherScreen(
     weatherStore: WeatherStore,
@@ -174,18 +197,6 @@ fun WeatherScreen(
         ModuleTopBar(
             title = stringResource(R.string.module_weather),
             actions = {
-                if (place != null) {
-                    IconButton(
-                        onClick = { scope.launch { weatherStore.refresh(force = true) } },
-                        enabled = phase != WeatherStore.Phase.LOADING,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Refresh,
-                            contentDescription = stringResource(R.string.weather_refresh),
-                            tint = colors.ink,
-                        )
-                    }
-                }
                 Box {
                     IconButton(onClick = { showMenu = true }) {
                         Icon(
@@ -309,21 +320,27 @@ fun WeatherScreen(
                     ?: currentForecast.daily.firstOrNull()?.date
                     ?: LocalDate.from(now, currentForecast.zone)
 
-                WeatherForecastContent(
-                    forecast = currentForecast,
-                    selectedDate = activeDate,
-                    todayDate = forecastToday ?: LocalDate.from(now, currentForecast.zone),
-                    now = now,
-                    format = format,
-                    phase = phase,
-                    blocked = blocked,
-                    connection = connection,
-                    onSelectDate = { selectedDate = it },
-                    onChangePlace = { showPlacePicker = true },
-                    onRefreshNow = { scope.launch { weatherStore.refresh(force = true) } },
-                    onOpenMetricDetail = { selectedMetric = it },
+                PullToRefreshBox(
+                    isRefreshing = phase == WeatherStore.Phase.LOADING,
+                    onRefresh = { scope.launch { weatherStore.refresh(force = true) } },
                     modifier = Modifier.weight(1f),
-                )
+                ) {
+                    WeatherForecastContent(
+                        forecast = currentForecast,
+                        selectedDate = activeDate,
+                        todayDate = forecastToday ?: LocalDate.from(now, currentForecast.zone),
+                        now = now,
+                        format = format,
+                        phase = phase,
+                        blocked = blocked,
+                        connection = connection,
+                        onSelectDate = { selectedDate = it },
+                        onChangePlace = { showPlacePicker = true },
+                        onRefreshNow = { scope.launch { weatherStore.refresh(force = true) } },
+                        onOpenMetricDetail = { selectedMetric = it },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
 
             else -> {
@@ -608,113 +625,7 @@ private fun WeatherForecastContent(
             }
         }
 
-        // Current header
-        ThemedCard(modifier = Modifier.fillMaxWidth()) {
-            Surface(
-                onClick = onChangePlace,
-                color = colors.surfaceElevated,
-                contentColor = colors.ink,
-                shape = RoundedCornerShape(10.dp),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.LocationCity,
-                            contentDescription = null,
-                            tint = colors.accent,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Column {
-                            Text(
-                                text = forecast.place.name,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = colors.ink,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            if (forecast.place.detail.isNotBlank()) {
-                                Text(
-                                    text = forecast.place.detail,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.inkSecondary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                    }
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                        contentDescription = stringResource(R.string.weather_change_place),
-                        tint = colors.inkMuted,
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    Icon(
-                        imageVector = forecast.current.kind.icon(forecast.current.isDay),
-                        contentDescription = null,
-                        tint = colors.accent,
-                        modifier = Modifier.size(44.dp),
-                    )
-                    Column {
-                        Text(
-                            text = format.temperature(forecast.current.temperature),
-                            style = MaterialTheme.typography.displaySmall,
-                            color = colors.ink,
-                        )
-                        Text(
-                            text = stringResource(forecast.current.kind.labelRes()),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = colors.inkSecondary,
-                        )
-                    }
-                }
-
-                Column(horizontalAlignment = Alignment.End) {
-                    if (todaySummary != null) {
-                        Text(
-                            text = stringResource(
-                                R.string.weather_high_low_fmt,
-                                format.temperature(todaySummary.maxTemperature),
-                                format.temperature(todaySummary.minTemperature),
-                            ),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = colors.ink,
-                        )
-                    }
-                    Text(
-                        text = stringResource(
-                            R.string.weather_feels_like_fmt,
-                            format.temperature(forecast.current.apparentTemperature),
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.inkSecondary,
-                    )
-                }
-            }
-        }
+        CurrentHeader(forecast = forecast, today = todaySummary, format = format, onChangePlace = onChangePlace)
 
         // 6 current stats grid
         CurrentStatsGrid(
@@ -736,6 +647,8 @@ private fun WeatherForecastContent(
 
         // Draggable Compose Canvas hourly chart
         ThemedCard(modifier = Modifier.fillMaxWidth()) {
+            ChartHeading(date = selectedDate, todayDate = todayDate)
+            Spacer(modifier = Modifier.height(6.dp))
             HourChartSection(
                 hours = selectedHours,
                 zone = zone,
@@ -765,22 +678,34 @@ private fun WeatherForecastContent(
 
         // 8 daily summary metric tiles
         if (selectedDay != null) {
-            SectionHeading(
-                title = stringResource(R.string.weather_every_day),
-                action = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = if (selectedDate == todayDate) {
+                            stringResource(R.string.weather_today_label)
+                        } else {
+                            weekdayAndDate(selectedDate)
+                        },
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.ink,
+                    )
                     Text(
                         text = stringResource(R.string.weather_tap_figure_hint),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.inkMuted,
+                        fontSize = 11.sp,
+                        color = colors.inkSecondary,
                     )
-                },
-            )
-            DailyMetricTilesGrid(
-                forecast = forecast,
-                day = selectedDay,
-                format = format,
-                onOpenMetricDetail = onOpenMetricDetail,
-            )
+                }
+                DailyMetricTilesGrid(
+                    forecast = forecast,
+                    day = selectedDay,
+                    format = format,
+                    onOpenMetricDetail = onOpenMetricDetail,
+                )
+            }
         }
 
         // Updated timestamp & Open-Meteo CC BY 4.0 credit footer
@@ -793,12 +718,99 @@ private fun WeatherForecastContent(
     }
 }
 
+/** The place and the weather now: small, because the rest of the screen needs the room. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CurrentHeader(
+    forecast: Forecast,
+    today: Forecast.Day?,
+    format: WeatherFormat,
+    onChangePlace: () -> Unit,
+) {
+    val colors = LocalKitbagColors.current
+    val current = forecast.current
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = current.kind.icon(current.isDay),
+            contentDescription = null,
+            tint = colors.accent,
+            modifier = Modifier.size(34.dp),
+        )
+        Column {
+            Text(
+                text = format.temperature(current.temperature),
+                fontFamily = LocalKitbagTitleFont.current,
+                fontSize = 34.sp,
+                lineHeight = 38.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.ink,
+            )
+            Text(stringResource(current.kind.labelRes()), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        }
+        Column {
+            if (today != null) {
+                Text(
+                    text = stringResource(
+                        R.string.weather_high_low_fmt,
+                        format.temperature(today.maxTemperature),
+                        format.temperature(today.minTemperature),
+                    ),
+                    fontSize = 13.sp,
+                )
+            }
+            Text(
+                text = stringResource(R.string.weather_feels_like_fmt, format.temperature(current.apparentTemperature)),
+                fontSize = 13.sp,
+                color = colors.inkSecondary,
+            )
+        }
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .widthIn(min = 110.dp)
+                .heightIn(min = 48.dp)
+                .clickable(onClickLabel = stringResource(R.string.weather_change_place), onClick = onChangePlace),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = forecast.place.name,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                Icon(Icons.Rounded.ExpandMore, contentDescription = null, modifier = Modifier.size(16.dp))
+            }
+            if (forecast.place.detail.isNotBlank()) {
+                Text(
+                    text = forecast.place.detail,
+                    fontSize = 11.sp,
+                    color = colors.inkSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+/** Now, in small figures: wind, pressure, humidity, gusts, visibility and UV. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CurrentStatsGrid(
     current: Forecast.Current,
     currentHour: Forecast.Hour?,
     format: WeatherFormat,
 ) {
+    val colors = LocalKitbagColors.current
     val compassPoints = stringArrayResource(R.array.compass_points)
     val windText = buildString {
         append(format.wind(current.windSpeed))
@@ -807,51 +819,65 @@ private fun CurrentStatsGrid(
             append(WeatherFormat.compassIndex(deg)?.let { compassPoints[it] } ?: "—")
         }
     }
-    val pressureText = current.pressure?.let(format::pressure) ?: "—"
-    val humidityText = current.humidity?.let(format::percent) ?: "—"
-    val gustsText = current.windGusts?.let(format::wind) ?: "—"
-    val visibilityText = currentHour?.visibility?.let(format::distance) ?: "—"
-    val uvText = currentHour?.uvIndex?.let { uv ->
-        "${MetricReader.formatUv(uv)} · ${stringResource(MetricReader.uvLevelRes(uv))}"
-    } ?: "—"
+    val uvText = currentHour?.uvIndex?.let { "UV ${MetricReader.formatUv(it)}" } ?: "—"
 
     val stats = listOf(
-        stringResource(R.string.weather_row_wind) to windText,
-        stringResource(R.string.weather_row_pressure) to pressureText,
-        stringResource(R.string.weather_row_humidity) to humidityText,
-        stringResource(R.string.weather_row_gusts) to gustsText,
-        stringResource(R.string.weather_detail_visibility_min) to visibilityText,
-        stringResource(R.string.weather_row_uv) to uvText,
+        Triple(Icons.Rounded.Air, R.string.weather_row_wind, windText),
+        Triple(Icons.Rounded.Speed, R.string.weather_row_pressure, current.pressure?.let(format::pressure) ?: "—"),
+        Triple(Icons.Rounded.Opacity, R.string.weather_row_humidity, current.humidity?.let(format::percent) ?: "—"),
+        Triple(Icons.Rounded.Cyclone, R.string.weather_row_gusts, current.windGusts?.let(format::wind) ?: "—"),
+        Triple(
+            Icons.Rounded.Visibility,
+            R.string.weather_detail_visibility_min,
+            currentHour?.visibility?.let(format::distance) ?: "—",
+        ),
+        Triple(Icons.Rounded.WbSunny, R.string.weather_row_uv, uvText),
     )
+    val columns = if (LocalDensity.current.fontScale >= 1.6f) 2 else 3
 
-    ThemedCard(modifier = Modifier.fillMaxWidth()) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            for (row in stats.chunked(3)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    for ((label, value) in row) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = LocalKitbagColors.current.inkSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = value,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = LocalKitbagColors.current.ink,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (row in stats.chunked(columns)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for ((icon, label, value) in row) {
+                    val name = stringResource(label)
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clearAndSetSemantics {
+                                contentDescription = if (value.startsWith(name)) value else "$name $value"
+                            },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Icon(icon, contentDescription = null, tint = colors.heading, modifier = Modifier.size(15.dp))
+                        Text(value, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
+        }
+    }
+}
+
+private fun weekdayAndDate(date: LocalDate): String {
+    val pattern = DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEEMMMd")
+    return date.toJavaLocalDate().format(DateTimeFormatter.ofPattern(pattern, Locale.getDefault()))
+}
+
+/** The day whose hours the chart shows, marked when it is past. */
+@Composable
+private fun ChartHeading(date: LocalDate, todayDate: LocalDate) {
+    val colors = LocalKitbagColors.current
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(weekdayAndDate(date), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        if (date.toJavaLocalDate().isBefore(todayDate.toJavaLocalDate())) {
+            Text(
+                text = stringResource(R.string.weather_past_badge),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .background(colors.inkSecondary.copy(alpha = 0.2f), CircleShape)
+                    .padding(horizontal = 6.dp, vertical = 1.dp),
+            )
         }
     }
 }
@@ -1589,6 +1615,29 @@ private fun TableCell(
     }
 }
 
+private val WeatherMetric.symbol: ImageVector
+    get() = when (this) {
+        WeatherMetric.TEMPERATURE -> Icons.Rounded.Thermostat
+        WeatherMetric.SUN -> Icons.Rounded.WbTwilight
+        WeatherMetric.UV -> Icons.Rounded.WbSunny
+        WeatherMetric.RAIN -> Icons.Rounded.WaterDrop
+        WeatherMetric.WIND -> Icons.Rounded.Air
+        WeatherMetric.HUMIDITY -> Icons.Rounded.Opacity
+        WeatherMetric.PRESSURE -> Icons.Rounded.Speed
+        WeatherMetric.CLOUD -> Icons.Rounded.Cloud
+    }
+
+private val WeatherMetric.tint: Color
+    get() = when (this) {
+        WeatherMetric.TEMPERATURE, WeatherMetric.UV -> Color(0xFFF08A24)
+        WeatherMetric.SUN -> Color(0xFFE0A800)
+        WeatherMetric.RAIN -> Color(0xFF1EA7C9)
+        WeatherMetric.WIND -> Color(0xFF1F9E93)
+        WeatherMetric.HUMIDITY -> Color(0xFF2F7DE1)
+        WeatherMetric.PRESSURE -> Color(0xFF5A5FD0)
+        WeatherMetric.CLOUD -> Color(0xFF8A8A8E)
+    }
+
 @Composable
 private fun DailyMetricTilesGrid(
     forecast: Forecast,
@@ -1597,53 +1646,45 @@ private fun DailyMetricTilesGrid(
     onOpenMetricDetail: (WeatherMetric) -> Unit,
 ) {
     val colors = LocalKitbagColors.current
-    val rows = WeatherMetric.entries.chunked(2)
+    val columns = if (LocalDensity.current.fontScale >= 1.3f) 2 else 4
 
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        for (pair in rows) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (row in WeatherMetric.entries.chunked(columns)) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                for (metric in pair) {
+                for (metric in row) {
                     val reading = MetricReader.reading(metric, forecast, day, format)
+                    val title = stringResource(metric.titleRes)
+                    val spoken = listOfNotNull(title, reading?.primary, reading?.secondary).joinToString(", ")
                     ThemedCard(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clearAndSetSemantics {
+                                contentDescription = spoken
+                                onClick { onOpenMetricDetail(metric); true }
+                            },
                         onClick = { onOpenMetricDetail(metric) },
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
                     ) {
-                        Row(
+                        Column(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
+                            Icon(metric.symbol, contentDescription = null, tint = metric.tint, modifier = Modifier.size(18.dp))
                             Text(
-                                text = stringResource(metric.titleRes),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = colors.inkSecondary,
-                                maxLines = 1,
+                                text = reading?.primary ?: "—",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                textAlign = TextAlign.Center,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f),
                             )
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                contentDescription = null,
-                                tint = colors.inkMuted,
-                                modifier = Modifier.size(16.dp),
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = reading?.primary ?: "—",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = colors.ink,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        if (reading?.secondary != null) {
                             Text(
-                                text = reading.secondary,
-                                style = MaterialTheme.typography.bodySmall,
+                                text = reading?.secondary ?: " ",
+                                fontSize = 10.sp,
                                 color = colors.inkSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,

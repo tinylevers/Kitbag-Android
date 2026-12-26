@@ -249,8 +249,8 @@
     <string name="data_use_reset_button">カウンターをリセット</string>
     <string name="data_use_reset_confirm">データ使用量のカウンターをリセットしますか？</string>
     <string name="data_use_reset_action">リセット</string>
-    <string name="data_use_blocked_manual_mobile">モバイルデータ通信では手動更新です．更新ボタンを押してください．</string>
-    <string name="data_use_blocked_manual_wifi">Wi-Fi では手動更新です．更新ボタンを押してください．</string>
+    <string name="data_use_blocked_manual_mobile">モバイルデータ通信では手動更新です．画面を引き下げるか，更新ボタンを押してください．</string>
+    <string name="data_use_blocked_manual_wifi">Wi-Fi では手動更新です．画面を引き下げるか，更新ボタンを押してください．</string>
     <string name="data_use_blocked_not_on_mobile">モバイルデータ通信では更新しません．Wi-Fi になるまで待ちます（設定 > データ使用量）．</string>
     <string name="data_use_blocked_monthly_limit">今月のモバイルデータの上限に達しました（設定 > データ使用量）．</string>
 
