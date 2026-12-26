@@ -552,7 +552,7 @@
     <string name="backup_restore_failed">復元できませんでした．既存のデータは変更されていません．</string>
     <string name="backup_invalid_archive">有効な Kitbag バックアップファイルではありません．</string>
     <string name="backup_newer_version_fmt">このバックアップは新しいバージョンの Kitbag が必要です（形式 v%1$d）．</string>
-    <string name="about_title">このアプリについて・ライセンス</string>
+    <string name="about_title">このアプリについて</string>
     <string name="about_version_fmt">バージョン %1$s</string>
     <string name="about_copyright">Copyright (c) 2026 Kosuke Satake</string>
     <string name="about_links_heading">リンク</string>
