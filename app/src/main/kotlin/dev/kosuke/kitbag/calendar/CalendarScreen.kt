@@ -1344,7 +1344,7 @@ private fun DeadlineRow(
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
-private fun DeadlineEditorDialog(
+internal fun DeadlineEditorDialog(
     existing: Deadline?,
     defaultDate: LocalDate,
     courses: List<Course>,
@@ -1354,6 +1354,7 @@ private fun DeadlineEditorDialog(
     onSave: (Deadline) -> Unit,
     onDelete: (() -> Unit)?,
     onDismiss: () -> Unit,
+    initialCourseId: UUID? = null,
 ) {
     val colors = LocalKitbagColors.current
     val context = LocalContext.current
@@ -1366,7 +1367,7 @@ private fun DeadlineEditorDialog(
     }
     var title by remember { mutableStateOf(existing?.title ?: "") }
     var kind by remember { mutableStateOf(existing?.kind ?: DeadlineKind.ASSIGNMENT) }
-    var courseId by remember { mutableStateOf(existing?.courseID) }
+    var courseId by remember { mutableStateOf(existing?.courseID ?: initialCourseId) }
     var date by remember { mutableStateOf(existing?.date ?: defaultDate) }
     var hasTime by remember { mutableStateOf(existing?.time != null) }
     var time by remember { mutableStateOf(existing?.time ?: TimeOfDay.of(23, 59)) }

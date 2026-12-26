@@ -23,3 +23,9 @@ fun TimeOfDay.displayText(context: Context): String {
     val time = GregorianCalendar(2000, Calendar.JANUARY, 1, hour % 24, minute)
     return DateFormat.getTimeFormat(context).format(time.time)
 }
+
+/** `8 AM`, `1 PM`: always the 12-hour clock, as the printed timetable is written. */
+fun hourLabel(hour: Int, locale: Locale = Locale.getDefault()): String {
+    val time = GregorianCalendar(2000, Calendar.JANUARY, 1, hour, 0)
+    return java.text.SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "ha"), locale).format(time.time)
+}

@@ -140,6 +140,11 @@
     <string name="course_delete_class">Delete this class</string>
     <string name="course_delete">Delete this course</string>
     <string name="course_delete_confirm">Delete this course?</string>
+    <string name="course_deadlines_heading">Deadlines</string>
+    <string name="course_add_deadline">Add a deadline</string>
+    <string name="course_see_calendar">See all in the calendar</string>
+    <string name="course_notes_heading">Notes</string>
+    <string name="course_new_note">New note for this course</string>
     <string name="course_missing">This course no longer exists.</string>
 
     <!-- GPA -->

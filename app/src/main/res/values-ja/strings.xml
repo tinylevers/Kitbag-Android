@@ -140,6 +140,11 @@
     <string name="course_delete_class">この授業を削除</string>
     <string name="course_delete">この科目を削除</string>
     <string name="course_delete_confirm">この科目を削除しますか？</string>
+    <string name="course_deadlines_heading">締め切り</string>
+    <string name="course_add_deadline">締め切りを追加</string>
+    <string name="course_see_calendar">カレンダーですべて見る</string>
+    <string name="course_notes_heading">メモ</string>
+    <string name="course_new_note">この科目の新しいメモ</string>
     <string name="course_missing">この科目はすでに存在しません．</string>
 
     <!-- GPA -->

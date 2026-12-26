@@ -598,6 +598,8 @@ class MainActivity : AppCompatActivity() {
                                 incomingBackup = incomingBackup,
                                 onConsumeIncomingBackup = vm::consumeIncomingBackup,
                                 openBackupToken = openBackupToken,
+                                onOpenModule = vm::openModule,
+                                onOpenNote = vm::openNote,
                                 drawBackground = false,
                             )
                         }

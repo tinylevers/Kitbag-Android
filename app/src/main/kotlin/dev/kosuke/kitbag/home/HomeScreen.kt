@@ -297,6 +297,8 @@ fun ModuleScreen(
     incomingBackup: IncomingBackupIntentState? = null,
     onConsumeIncomingBackup: (Boolean) -> Unit = {},
     openBackupToken: Int = 0,
+    onOpenModule: (ModuleRoute) -> Unit = {},
+    onOpenNote: (UUID) -> Unit = {},
     drawBackground: Boolean = true,
 ) {
     val colors = LocalKitbagColors.current
@@ -338,6 +340,11 @@ fun ModuleScreen(
                         zone = ZoneId.systemDefault(),
                         initialCourseId = route.courseId,
                         onConsumeInitialCourse = onConsumeInitialCourse,
+                        deadlineStore = deadlineStore,
+                        noteStore = noteStore,
+                        preferencesStore = notificationPreferencesStore,
+                        onOpenCalendar = { onOpenModule(ModuleRoute.Calendar()) },
+                        onOpenNote = onOpenNote,
                     )
                 }
 
