@@ -1,5 +1,7 @@
 package dev.kosuke.kitbag.weather
 
+import androidx.compose.material.icons.rounded.PinDrop
+import dev.kosuke.kitbag.theme.EmptyState
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import dev.kosuke.kitbag.theme.LocalKitbagTitleFont
@@ -398,51 +400,14 @@ private fun EmptyWeatherState(
     onChoosePlace: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = LocalKitbagColors.current
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(20.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        ThemedCard(modifier = Modifier.fillMaxWidth()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(56.dp)
-                        .clip(CircleShape)
-                        .background(colors.accentSoft),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.WbSunny,
-                        contentDescription = null,
-                        tint = colors.accent,
-                        modifier = Modifier.size(28.dp),
-                    )
-                }
-                Text(
-                    text = stringResource(R.string.weather_choose_place_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = colors.ink,
-                    textAlign = TextAlign.Center,
-                )
-                Text(
-                    text = stringResource(R.string.weather_choose_place_desc),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.inkSecondary,
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Button(onClick = onChoosePlace) {
-                    Text(stringResource(R.string.weather_choose_place_action))
-                }
+    Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        EmptyState(
+            icon = Icons.Rounded.PinDrop,
+            title = stringResource(R.string.weather_choose_place_title),
+            message = stringResource(R.string.weather_choose_place_desc),
+        ) {
+            Button(onClick = onChoosePlace) {
+                Text(stringResource(R.string.weather_choose_place_action))
             }
         }
     }

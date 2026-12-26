@@ -1,5 +1,7 @@
 package dev.kosuke.kitbag.timetable
 
+import androidx.compose.material.icons.rounded.TableChart
+import dev.kosuke.kitbag.theme.EmptyState
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -284,30 +286,20 @@ fun TimetableScreen(
             }
 
             if (orderedTerms.isEmpty() || selectedTerm == null) {
-                ThemedCard(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = stringResource(R.string.timetable_empty_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = colors.ink,
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = stringResource(R.string.timetable_empty_description),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.inkSecondary,
-                    )
-                    Spacer(modifier = Modifier.height(14.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(onClick = { creatingNewTerm = true }) {
-                            Text(stringResource(R.string.timetable_add_term))
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                importJsonLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
-                            },
-                        ) {
-                            Text(stringResource(R.string.timetable_import_file))
-                        }
+                EmptyState(
+                    icon = Icons.Rounded.TableChart,
+                    title = stringResource(R.string.timetable_empty_title),
+                    message = stringResource(R.string.timetable_empty_description),
+                ) {
+                    Button(onClick = { creatingNewTerm = true }) {
+                        Text(stringResource(R.string.timetable_add_term))
+                    }
+                    TextButton(
+                        onClick = {
+                            importJsonLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                        },
+                    ) {
+                        Text(stringResource(R.string.timetable_import_file))
                     }
                 }
             } else {

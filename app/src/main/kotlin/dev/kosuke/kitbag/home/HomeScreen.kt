@@ -1,5 +1,6 @@
 package dev.kosuke.kitbag.home
 
+import androidx.compose.foundation.layout.heightIn
 import dev.kosuke.kitbag.settings.TodayLayoutScreen
 import dev.kosuke.kitbag.settings.ToolsLayoutScreen
 import dev.kosuke.kitbag.settings.SettingsScreen
@@ -503,7 +504,9 @@ fun ModuleTopBar(
         modifier = modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .padding(start = 20.dp, end = 70.dp, top = 10.dp, bottom = 8.dp),
+            .padding(start = 20.dp, end = 70.dp, top = 8.dp, bottom = 8.dp)
+            // As tall as the floating Home button, so that nothing below starts under it.
+            .heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {

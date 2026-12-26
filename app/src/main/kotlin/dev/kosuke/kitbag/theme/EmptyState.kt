@@ -2,6 +2,7 @@ package dev.kosuke.kitbag.theme
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -18,7 +19,13 @@ import androidx.compose.ui.unit.sp
 
 /** What a screen shows when there is nothing in it: a large symbol, a title and what to do about it. */
 @Composable
-fun EmptyState(icon: ImageVector, title: String, modifier: Modifier = Modifier, message: String? = null) {
+fun EmptyState(
+    icon: ImageVector,
+    title: String,
+    modifier: Modifier = Modifier,
+    message: String? = null,
+    actions: @Composable (ColumnScope.() -> Unit)? = null,
+) {
     val colors = LocalKitbagColors.current
     Column(
         modifier = modifier
@@ -37,5 +44,6 @@ fun EmptyState(icon: ImageVector, title: String, modifier: Modifier = Modifier, 
         if (message != null) {
             Text(message, fontSize = 15.sp, color = colors.inkSecondary, textAlign = TextAlign.Center)
         }
+        actions?.invoke(this)
     }
 }
