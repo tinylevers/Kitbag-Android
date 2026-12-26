@@ -46,6 +46,9 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import dev.kosuke.kitbag.support.inAppLanguage
 import dev.kosuke.kitbag.MainActivity
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import dev.kosuke.kitbag.R
 import dev.kosuke.kitbag.calendar.DeadlineStore
 import dev.kosuke.kitbag.calendar.NotificationPreferencesStore
@@ -70,18 +73,7 @@ class DeadlinesWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Responsive(setOf(SMALL, MEDIUM, LARGE))
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val (snapshot, localizedContext) = withContext(Dispatchers.IO) {
-            val store = DeadlineStore.forContext(context)
-            val localized = context.inAppLanguage()
-            val snap = WidgetSnapshotBuilder.buildDeadlines(
-                book = store.book.value,
-                now = Instant.now(),
-                zone = ZoneId.systemDefault(),
-                maxItems = 6,
-                locale = localized.resources.configuration.locales[0],
-            )
-            snap to localized
-        }
+        val initial = withContext(Dispatchers.IO) { load(context) }
         val openCalendarIntent = Intent(context, MainActivity::class.java).apply {
             action = ACTION_OPEN_CALENDAR
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -89,14 +81,29 @@ class DeadlinesWidget : GlanceAppWidget() {
         }
 
         provideContent {
+            val revision by WidgetUpdater.revision.collectAsState()
+            val content by produceState(initial, revision) { value = withContext(Dispatchers.IO) { load(context) } }
             GlanceTheme {
                 DeadlinesWidgetContent(
-                    snapshot = snapshot,
-                    localizedContext = localizedContext,
+                    snapshot = content.first,
+                    localizedContext = content.second,
                     openCalendarIntent = openCalendarIntent,
                 )
             }
         }
+    }
+
+    private fun load(context: Context): Pair<DeadlinesWidgetSnapshot, Context> {
+        val store = DeadlineStore.forContext(context)
+        val localized = context.inAppLanguage()
+        val snapshot = WidgetSnapshotBuilder.buildDeadlines(
+            book = store.book.value,
+            now = Instant.now(),
+            zone = ZoneId.systemDefault(),
+            maxItems = 6,
+            locale = localized.resources.configuration.locales[0],
+        )
+        return snapshot to localized
     }
 
     companion object {

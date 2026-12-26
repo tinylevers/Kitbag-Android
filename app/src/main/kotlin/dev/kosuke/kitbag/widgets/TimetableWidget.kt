@@ -37,9 +37,14 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import dev.kosuke.kitbag.support.inAppLanguage
 import dev.kosuke.kitbag.MainActivity
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import dev.kosuke.kitbag.R
 import dev.kosuke.kitbag.timetable.TimetableStore
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.ZoneId
@@ -55,15 +60,7 @@ class TimetableWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Responsive(setOf(SMALL, MEDIUM, LARGE))
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val (snapshot, localizedContext) = withContext(Dispatchers.IO) {
-            val store = TimetableStore.forContext(context)
-            val snap = WidgetSnapshotBuilder.buildTimetable(
-                library = store.library.value,
-                now = Instant.now(),
-                zone = ZoneId.systemDefault(),
-            )
-            snap to context.inAppLanguage()
-        }
+        val initial = withContext(Dispatchers.IO) { load(context) }
         val openIntent = Intent(context, MainActivity::class.java).apply {
             action = ACTION_OPEN_TIMETABLE
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -71,14 +68,32 @@ class TimetableWidget : GlanceAppWidget() {
         }
 
         provideContent {
+            val revision by WidgetUpdater.revision.collectAsState()
+            val content by produceState(initial, revision) { value = withContext(Dispatchers.IO) { load(context) } }
             GlanceTheme {
                 TimetableWidgetContent(
-                    snapshot = snapshot,
-                    localizedContext = localizedContext,
+                    snapshot = content.first,
+                    localizedContext = content.second,
                     openIntent = openIntent,
                 )
             }
         }
+    }
+
+    /** Reads the timetable from disk and sets the alarm for the next time the picture changes. */
+    private fun load(context: Context): Pair<TimetableWidgetSnapshot, Context> {
+        val library = TimetableStore.forContext(context).library.value
+        val localized = context.inAppLanguage()
+        val now = Instant.now()
+        val zone = ZoneId.systemDefault()
+        WidgetBoundaryAlarm.schedule(context, WidgetSnapshotBuilder.nextChange(library, now, zone))
+        val snapshot = WidgetSnapshotBuilder.buildTimetable(
+            library = library,
+            now = now,
+            zone = zone,
+            locale = localized.resources.configuration.locales[0],
+        )
+        return snapshot to localized
     }
 
     companion object {
@@ -96,6 +111,21 @@ class TimetableWidget : GlanceAppWidget() {
  */
 class TimetableWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = TimetableWidget()
+
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != WidgetBoundaryAlarm.ACTION) {
+            super.onReceive(context, intent)
+            return
+        }
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                WidgetUpdater.refreshAll(context)
+            } finally {
+                pending.finish()
+            }
+        }
+    }
 }
 
 @Composable
@@ -204,7 +234,7 @@ private fun SmallTimetableContent(
                 Spacer(modifier = GlanceModifier.height(4.dp))
                 Text(
                     text = listOfNotNull(
-                        "${item.startText}–${item.endText}",
+                        listOfNotNull(item.dayLabel, "${item.startText}–${item.endText}").joinToString(" "),
                         item.location.takeIf { it.isNotBlank() },
                     ).joinToString(" · "),
                     style = TextStyle(
@@ -385,7 +415,7 @@ private fun CurrentOrNextHero(
         )
         Spacer(modifier = GlanceModifier.width(6.dp))
         Text(
-            text = "${item.startText}–${item.endText}",
+            text = listOfNotNull(item.dayLabel, "${item.startText}–${item.endText}").joinToString(" "),
             style = TextStyle(
                 color = GlanceTheme.colors.onSurfaceVariant,
                 fontSize = 11.sp,

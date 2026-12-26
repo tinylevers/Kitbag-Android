@@ -18,6 +18,7 @@ import dev.kosuke.kitbag.widgets.WidgetSnapshotBuilder
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -25,6 +26,7 @@ import java.io.File
 import java.nio.file.Path
 import java.time.Instant
 import java.time.ZoneOffset
+import java.util.Locale
 import java.util.UUID
 
 class WidgetSnapshotTests {
@@ -110,6 +112,25 @@ class WidgetSnapshotTests {
         assertNotNull(snapSunday.currentOrNext)
         assertEquals("CS101", snapSunday.currentOrNext?.code)
         assertTrue(snapSunday.todaySlots.isEmpty())
+    }
+
+    @Test
+    fun timetableChangesWithClassBoundariesAndNamesTheDayOfALaterClass() {
+        val meeting = Meeting(days = listOf(Weekday.MONDAY), start = TimeOfDay.of(9, 0), end = TimeOfDay.of(10, 0))
+        val library = TimetableLibrary(
+            timetables = listOf(Timetable(courses = listOf(Course(code = "ZZ 1", meetings = listOf(meeting))))),
+        )
+        val monday = java.time.LocalDate.of(2026, 10, 5).atStartOfDay(ZoneOffset.UTC).toInstant()
+        fun at(hours: Long) = monday.plusSeconds(hours * 3600)
+
+        assertEquals(at(9), WidgetSnapshotBuilder.nextChange(library, at(8), ZoneOffset.UTC))
+        assertEquals(at(10), WidgetSnapshotBuilder.nextChange(library, at(9), ZoneOffset.UTC))
+        assertEquals(at(24), WidgetSnapshotBuilder.nextChange(library, at(10), ZoneOffset.UTC))
+
+        val before = WidgetSnapshotBuilder.buildTimetable(library, at(8), ZoneOffset.UTC, Locale.US)
+        assertNull(before.currentOrNext?.dayLabel)
+        val after = WidgetSnapshotBuilder.buildTimetable(library, at(11), ZoneOffset.UTC, Locale.US)
+        assertEquals("Mon", after.currentOrNext?.dayLabel)
     }
 
     @Test

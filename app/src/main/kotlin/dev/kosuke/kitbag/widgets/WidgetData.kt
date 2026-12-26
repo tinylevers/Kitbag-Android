@@ -14,6 +14,7 @@ import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.time.format.TextStyle
 import java.util.Locale
 import java.util.UUID
 import dev.kosuke.kitbag.support.displayText
@@ -31,6 +32,8 @@ data class TimetableWidgetItem(
     val colorHex: Long,
     val isInProgress: Boolean,
     val isOver: Boolean,
+    /** The weekday, when the class is not today. */
+    val dayLabel: String? = null,
 )
 
 /**
@@ -79,10 +82,21 @@ data class DeadlinesWidgetSnapshot(
  */
 object WidgetSnapshotBuilder {
 
+    /** When the timetable widget next needs drawing: a class of today starting or ending, or midnight. */
+    fun nextChange(library: TimetableLibrary, now: Instant, zone: ZoneId): Instant {
+        val today = LocalDate.from(now, zone)
+        val classTimes = library.active(now, zone)?.slots(on = today).orEmpty().flatMap {
+            listOf(instantOn(today, it.meeting.start, zone), instantOn(today, it.meeting.end, zone))
+        }
+        val midnight = today.addingDays(1).atStartOfDay(zone)
+        return (classTimes + midnight).filter { it.isAfter(now) }.min()
+    }
+
     fun buildTimetable(
         library: TimetableLibrary,
         now: Instant,
         zone: ZoneId,
+        locale: Locale = Locale.getDefault(),
     ): TimetableWidgetSnapshot {
         val activeTerm = library.active(now, zone)
             ?: return TimetableWidgetSnapshot(
@@ -120,15 +134,18 @@ object WidgetSnapshotBuilder {
             }
             else -> {
                 var wrappedSlot: Timetable.Slot? = null
+                var wrappedDay = today
                 for (offset in 1..7) {
                     val futureDate = today.addingDays(offset)
                     val firstOnDay = activeTerm.slots(on = futureDate).firstOrNull()
                     if (firstOnDay != null) {
                         wrappedSlot = firstOnDay
+                        wrappedDay = futureDate
                         break
                     }
                 }
-                currentOrNext = wrappedSlot?.toWidgetItem(isInProgress = false, isOver = false)
+                val dayLabel = wrappedDay.toJavaLocalDate().dayOfWeek.getDisplayName(TextStyle.SHORT, locale)
+                currentOrNext = wrappedSlot?.toWidgetItem(isInProgress = false, isOver = false)?.copy(dayLabel = dayLabel)
                 isCurrentInProgress = false
             }
         }
