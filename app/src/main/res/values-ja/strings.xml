@@ -381,9 +381,9 @@
     <string name="reminders_scheduled_empty">予約済みの通知はありません．</string>
     <string name="reminders_channel_name">Kitbag リマインダ</string>
     <string name="reminders_channel_desc">端末内で予約された締切・授業のリマインダ通知．</string>
-    <string name="notification_action_done">完了</string>
-    <string name="notification_action_snooze_60">1時間後</string>
-    <string name="notification_action_tomorrow">明日</string>
+    <string name="notification_action_done">完了にする</string>
+    <string name="notification_action_snooze_60">1時間後に再通知</string>
+    <string name="notification_action_tomorrow">明日の朝に再通知</string>
     <string name="notification_due_fmt">締切: %1$s</string>
     <string name="notification_followup_title_fmt">未完了: %1$s</string>
     <string name="notification_followup_body_fmt">締切は %1$s でした</string>
@@ -657,4 +657,31 @@
     <plurals name="notes_attachments">
         <item quantity="other">添付 %1$d 件</item>
     </plurals>
+    <string name="settings_language_footer">Kitbag 全体に適用されます．</string>
+    <string name="settings_theme_always_dark">このテーマは常にダークです．</string>
+    <string name="settings_app_icon">アプリのアイコン</string>
+    <string name="settings_app_icon_footer">アイコンは Kitbag を閉じると変わります．</string>
+    <string name="app_icon_cap">角帽</string>
+    <string name="app_icon_book">開いた本</string>
+    <string name="app_icon_pencil">鉛筆</string>
+    <string name="app_icon_monogram">モノグラム</string>
+    <string name="settings_today_and_tools">今日とツール</string>
+    <string name="settings_tools">ツール</string>
+    <string name="settings_tools_hint">ドラッグで並べ替え．オフにしたツールは一覧に表示されません．「設定」は常に残ります．</string>
+    <string name="settings_today_hint">ドラッグで並べ替え．オフにした部分は「今日」に表示されません．</string>
+    <string name="settings_notifications">通知</string>
+    <string name="settings_notifications_on">オン</string>
+    <string name="settings_notifications_off">オフ</string>
+    <string name="settings_notifications_not_set_up">未設定</string>
+    <string name="settings_notifications_test">テスト通知を送る</string>
+    <string name="settings_notifications_open_settings">Android の設定を開く</string>
+    <string name="settings_notifications_test_sent">5 秒後に届きます．</string>
+    <string name="settings_notifications_denied">Android の設定で通知を許可するまで，リマインダーは表示されません．</string>
+    <string name="settings_choose_reminders">通知する内容を選ぶ</string>
+    <string name="settings_data">データ</string>
+    <string name="settings_about_heading">このアプリについて</string>
+    <string name="settings_version">バージョン</string>
+    <string name="settings_mobile_used_fmt">モバイル通信: %1$s</string>
+    <string name="notification_test_title">通知は正しく届いています</string>
+    <string name="notification_test_body">この端末で締め切りをお知らせできます．</string>
 </resources>

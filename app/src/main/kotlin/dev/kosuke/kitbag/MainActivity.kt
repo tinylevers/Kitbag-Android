@@ -1,5 +1,6 @@
 package dev.kosuke.kitbag
 
+import dev.kosuke.kitbag.settings.AppIcons
 import android.Manifest
 import android.app.Application
 import android.content.Context
@@ -607,6 +608,11 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) AppIcons.applyPending(this)
     }
 
     override fun onNewIntent(intent: Intent) {

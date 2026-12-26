@@ -32,6 +32,7 @@ class ReminderReceiver : BroadcastReceiver() {
         val appContext = context.applicationContext
         when (action) {
             ACTION_FIRE -> handleAlarmFired(appContext, intent)
+            ACTION_TEST -> showTestNotification(appContext)
             ACTION_DEADLINE_ACTION -> handleDeadlineAction(appContext, intent)
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_TIME_CHANGED,
@@ -39,6 +40,33 @@ class ReminderReceiver : BroadcastReceiver() {
             Intent.ACTION_LOCALE_CHANGED,
             Intent.ACTION_MY_PACKAGE_REPLACED,
             -> resyncAll(appContext)
+        }
+    }
+
+    /** What "Send a test notification" asked for, shown so that the person sees that reminders arrive. */
+    private fun showTestNotification(context: Context) {
+        if (!AndroidReminderAlarmBackend.canPostNotifications(context)) return
+        AndroidReminderAlarmBackend.ensureChannel(context)
+        val localized = context.inAppLanguage()
+        val open = PendingIntent.getActivity(
+            context,
+            TEST_NOTIFICATION_ID,
+            Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val notification = NotificationCompat.Builder(context, AndroidReminderAlarmBackend.CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentTitle(localized.getString(R.string.notification_test_title))
+            .setContentText(localized.getString(R.string.notification_test_body))
+            .setAutoCancel(true)
+            .setContentIntent(open)
+            .build()
+        try {
+            NotificationManagerCompat.from(context).notify(TEST_NOTIFICATION_ID, notification)
+        } catch (_: SecurityException) {
+            // Permission was revoked after the button was tapped.
         }
     }
 
@@ -209,6 +237,8 @@ class ReminderReceiver : BroadcastReceiver() {
     }
 
     companion object {
+        const val ACTION_TEST = "dev.kosuke.kitbag.action.TEST_REMINDER"
+        private const val TEST_NOTIFICATION_ID = 1
         const val ACTION_FIRE = "dev.kosuke.kitbag.action.REMINDER_FIRE"
         const val ACTION_DEADLINE_ACTION = "dev.kosuke.kitbag.action.DEADLINE_ACTION"
 

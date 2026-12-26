@@ -381,9 +381,9 @@
     <string name="reminders_scheduled_empty">Nothing is scheduled right now.</string>
     <string name="reminders_channel_name">Kitbag reminders</string>
     <string name="reminders_channel_desc">Deadline and class reminders scheduled locally on this device.</string>
-    <string name="notification_action_done">Done</string>
-    <string name="notification_action_snooze_60">Snooze 1h</string>
-    <string name="notification_action_tomorrow">Tomorrow</string>
+    <string name="notification_action_done">Mark as done</string>
+    <string name="notification_action_snooze_60">Snooze 1 hour</string>
+    <string name="notification_action_tomorrow">Remind me tomorrow</string>
     <string name="notification_due_fmt">Due %1$s</string>
     <string name="notification_followup_title_fmt">Not done yet: %1$s</string>
     <string name="notification_followup_body_fmt">It was due %1$s</string>
@@ -663,4 +663,31 @@
         <item quantity="one">%1$d attachment</item>
         <item quantity="other">%1$d attachments</item>
     </plurals>
+    <string name="settings_language_footer">Applies to all of Kitbag.</string>
+    <string name="settings_theme_always_dark">This theme is always dark.</string>
+    <string name="settings_app_icon">App icon</string>
+    <string name="settings_app_icon_footer">The icon changes when you leave Kitbag.</string>
+    <string name="app_icon_cap">Mortarboard</string>
+    <string name="app_icon_book">Open book</string>
+    <string name="app_icon_pencil">Pencil</string>
+    <string name="app_icon_monogram">Monogram</string>
+    <string name="settings_today_and_tools">Today and tools</string>
+    <string name="settings_tools">Tools</string>
+    <string name="settings_tools_hint">Drag to reorder. Turn a tool off to hide it from the list of tools. Settings always stays.</string>
+    <string name="settings_today_hint">Drag to reorder. Turn a part off to hide it from Today.</string>
+    <string name="settings_notifications">Notifications</string>
+    <string name="settings_notifications_on">On</string>
+    <string name="settings_notifications_off">Off</string>
+    <string name="settings_notifications_not_set_up">Not set up yet</string>
+    <string name="settings_notifications_test">Send a test notification</string>
+    <string name="settings_notifications_open_settings">Open Android Settings</string>
+    <string name="settings_notifications_test_sent">It arrives in 5 seconds.</string>
+    <string name="settings_notifications_denied">Reminders cannot be shown until notifications are allowed in Android Settings.</string>
+    <string name="settings_choose_reminders">Choose what to be reminded of</string>
+    <string name="settings_data">Data</string>
+    <string name="settings_about_heading">About</string>
+    <string name="settings_version">Version</string>
+    <string name="settings_mobile_used_fmt">Mobile: %1$s</string>
+    <string name="notification_test_title">Notifications are working</string>
+    <string name="notification_test_body">Kitbag can remind you of deadlines on this device.</string>
 </resources>

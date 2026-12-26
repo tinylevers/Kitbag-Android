@@ -1,5 +1,8 @@
 package dev.kosuke.kitbag.home
 
+import dev.kosuke.kitbag.settings.TodayLayoutScreen
+import dev.kosuke.kitbag.settings.ToolsLayoutScreen
+import dev.kosuke.kitbag.settings.SettingsScreen
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -10,55 +13,34 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.Backup
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.DataUsage
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -70,13 +52,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.kosuke.kitbag.R
@@ -89,7 +66,6 @@ import dev.kosuke.kitbag.calendar.DeadlineStore
 import dev.kosuke.kitbag.calendar.NotificationPreferencesStore
 import dev.kosuke.kitbag.calendar.ReminderScheduler
 import dev.kosuke.kitbag.calendar.SubscriptionStore
-import dev.kosuke.kitbag.core.LanguageChoice
 import dev.kosuke.kitbag.core.LayoutWidth
 import dev.kosuke.kitbag.gpa.GpaScreen
 import dev.kosuke.kitbag.gpa.GradeScaleStore
@@ -100,17 +76,11 @@ import dev.kosuke.kitbag.settings.DataUseScreen
 import dev.kosuke.kitbag.settings.LanguageStore
 import dev.kosuke.kitbag.settings.RemindersSettingsScreen
 import dev.kosuke.kitbag.support.DataUseStore
-import dev.kosuke.kitbag.theme.AppearanceMode
-import dev.kosuke.kitbag.theme.KitbagThemeSpec
 import dev.kosuke.kitbag.theme.LocalKitbagColors
 import dev.kosuke.kitbag.theme.LocalKitbagStyle
 import dev.kosuke.kitbag.theme.LocalKitbagTitleFont
-import dev.kosuke.kitbag.theme.SectionHeading
-import dev.kosuke.kitbag.theme.StyleId
-import dev.kosuke.kitbag.theme.ThemeId
 import dev.kosuke.kitbag.theme.ThemeStore
 import dev.kosuke.kitbag.theme.ThemedBackground
-import dev.kosuke.kitbag.theme.ThemedCard
 import dev.kosuke.kitbag.theme.TodayLayout
 import dev.kosuke.kitbag.timetable.TimetableScreen
 import dev.kosuke.kitbag.timetable.TimetableStore
@@ -247,6 +217,8 @@ fun HomeScreen(
 
 private enum class SettingsSubRoute {
     MAIN,
+    TOOLS,
+    TODAY,
     DATA_USE,
     REMINDERS,
     BACKUP,
@@ -438,13 +410,26 @@ fun ModuleScreen(
                             AboutScreen(
                                 onBack = { settingsSubRoute = SettingsSubRoute.MAIN },
                             )
+                        } else if (subRoute == SettingsSubRoute.TOOLS) {
+                            ToolsLayoutScreen(
+                                layoutStore = layoutStore,
+                                onBack = { settingsSubRoute = SettingsSubRoute.MAIN },
+                            )
+                        } else if (subRoute == SettingsSubRoute.TODAY) {
+                            TodayLayoutScreen(
+                                layoutStore = layoutStore,
+                                onBack = { settingsSubRoute = SettingsSubRoute.MAIN },
+                            )
                         } else {
                             SettingsScreen(
                                 themeStore = themeStore,
-                                layoutStore = layoutStore,
+                                now = now,
                                 languageStore = languageStore,
+                                dataUseStore = dataUseStore,
                                 scrollState = settingsScrollState,
                                 onSyncReminders = onSyncReminders,
+                                onOpenTools = { settingsSubRoute = SettingsSubRoute.TOOLS },
+                                onOpenToday = { settingsSubRoute = SettingsSubRoute.TODAY },
                                 onOpenDataUse = if (dataUseStore != null) {
                                     { settingsSubRoute = SettingsSubRoute.DATA_USE }
                                 } else {
@@ -539,428 +524,3 @@ fun ModuleTopBar(
 }
 
 typealias SettingsRouteCallback = () -> Unit
-
-/**
- * Live Settings screen for Theme, Appearance, Style, and Today/Tools layout customization.
- * Android omits iOS 7-day sideload signing expiry UI.
- */
-@Composable
-fun SettingsScreen(
-    themeStore: ThemeStore,
-    layoutStore: LayoutStore,
-    modifier: Modifier = Modifier,
-    languageStore: LanguageStore? = null,
-    scrollState: ScrollState = rememberScrollState(),
-    onSyncReminders: SettingsRouteCallback = {},
-    onOpenDataUse: SettingsRouteCallback? = null,
-    onOpenReminders: SettingsRouteCallback? = null,
-    onOpenBackup: SettingsRouteCallback? = null,
-    onOpenAbout: SettingsRouteCallback? = null,
-) {
-    val colors = LocalKitbagColors.current
-    val themeId by themeStore.themeId.collectAsState()
-    val appearance by themeStore.appearance.collectAsState()
-    val styleId by themeStore.styleId.collectAsState()
-    val orderedSections by layoutStore.orderedSections.collectAsState()
-    val visibleSections by layoutStore.visibleSections.collectAsState()
-    val orderedTools by layoutStore.orderedTools.collectAsState()
-    val visibleTools by layoutStore.visibleTools.collectAsState()
-    val languageChoiceState = languageStore?.choice?.collectAsState()
-
-    val currentThemeSpec = KitbagThemeSpec.of(themeId)
-
-    Column(modifier = modifier.fillMaxSize()) {
-        ModuleTopBar(title = stringResource(R.string.module_settings))
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(scrollState),
-            contentAlignment = Alignment.TopCenter,
-        ) {
-            Column(
-                modifier = Modifier
-                    .widthIn(max = 720.dp)
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp),
-            ) {
-            // Appearance
-            SectionHeading(title = stringResource(R.string.settings_appearance))
-            ThemedCard {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    for (mode in AppearanceMode.entries) {
-                        val selected = appearance == mode
-                        val enabled = currentThemeSpec.forcedDark == null
-                        Surface(
-                            onClick = { if (enabled) themeStore.setAppearance(mode) },
-                            enabled = enabled,
-                            modifier = Modifier
-                                .weight(1f)
-                                .sizeIn(minHeight = 44.dp)
-                                .semantics { this.selected = selected },
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (selected && enabled) colors.accent else colors.surfaceElevated,
-                            contentColor = if (selected && enabled) colors.onAccent else colors.ink,
-                        ) {
-                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(8.dp)) {
-                                Text(
-                                    text = stringResource(mode.labelRes),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Theme
-            SectionHeading(title = stringResource(R.string.settings_theme))
-            ThemedCard {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    ThemeId.entries.forEachIndexed { index, id ->
-                        val spec = KitbagThemeSpec.of(id)
-                        val selected = themeId == id
-                        val swatchPalette = if (colors.isDark || spec.forcedDark == true) spec.dark else spec.light
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .selectable(
-                                    selected = selected,
-                                    role = Role.RadioButton,
-                                    onClick = { themeStore.setTheme(id) },
-                                )
-                                .padding(horizontal = 8.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(24.dp)
-                                    .clip(CircleShape)
-                                    .background(swatchPalette.background),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(12.dp)
-                                        .clip(CircleShape)
-                                        .background(swatchPalette.accent),
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Text(
-                                text = stringResource(id.labelRes),
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = colors.ink,
-                                modifier = Modifier.weight(1f),
-                            )
-                            if (selected) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Check,
-                                    contentDescription = null,
-                                    tint = colors.accent,
-                                )
-                            }
-                        }
-                        if (index < ThemeId.entries.lastIndex) {
-                            HorizontalDivider(thickness = 1.dp, color = colors.rule)
-                        }
-                    }
-                }
-            }
-
-            // Style
-            SectionHeading(title = stringResource(R.string.settings_style))
-            ThemedCard {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    StyleId.entries.forEachIndexed { index, id ->
-                        val selected = styleId == id
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .selectable(
-                                    selected = selected,
-                                    role = Role.RadioButton,
-                                    onClick = { themeStore.setStyle(id) },
-                                )
-                                .padding(horizontal = 8.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = stringResource(id.labelRes),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                    color = colors.ink,
-                                )
-                                Text(
-                                    text = stringResource(id.summaryRes),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.inkSecondary,
-                                )
-                            }
-                            if (selected) {
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Icon(
-                                    imageVector = Icons.Rounded.Check,
-                                    contentDescription = null,
-                                    tint = colors.accent,
-                                )
-                            }
-                        }
-                        if (index < StyleId.entries.lastIndex) {
-                            HorizontalDivider(thickness = 1.dp, color = colors.rule)
-                        }
-                    }
-                }
-            }
-
-            if (languageStore != null) {
-                val activeLanguage = languageChoiceState?.value ?: LanguageChoice.SYSTEM
-                SectionHeading(title = stringResource(R.string.settings_language))
-                ThemedCard {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        LanguageChoice.entries.forEachIndexed { index, choice ->
-                            val selected = activeLanguage == choice
-                            val labelRes = when (choice) {
-                                LanguageChoice.SYSTEM -> R.string.settings_language_system
-                                LanguageChoice.ENGLISH -> R.string.settings_language_en
-                                LanguageChoice.JAPANESE -> R.string.settings_language_ja
-                            }
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .selectable(
-                                        selected = selected,
-                                        role = Role.RadioButton,
-                                        onClick = {
-                                            languageStore.setChoice(choice)
-                                            onSyncReminders()
-                                        },
-                                    )
-                                    .padding(horizontal = 8.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = stringResource(labelRes),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = colors.ink,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                if (selected) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Check,
-                                        contentDescription = null,
-                                        tint = colors.accent,
-                                    )
-                                }
-                            }
-                            if (index < LanguageChoice.entries.lastIndex) {
-                                HorizontalDivider(thickness = 1.dp, color = colors.rule)
-                            }
-                        }
-                    }
-                }
-            }
-
-            val navItems = buildList<Triple<androidx.compose.ui.graphics.vector.ImageVector, Int, () -> Unit>> {
-                if (onOpenDataUse != null) {
-                    add(Triple(Icons.Rounded.DataUsage, R.string.settings_data_usage, onOpenDataUse))
-                }
-                if (onOpenReminders != null) {
-                    add(Triple(Icons.Rounded.Notifications, R.string.settings_reminders, onOpenReminders))
-                }
-                if (onOpenBackup != null) {
-                    add(Triple(Icons.Rounded.Backup, R.string.settings_backup, onOpenBackup))
-                }
-                if (onOpenAbout != null) {
-                    add(Triple(Icons.Rounded.Info, R.string.settings_about, onOpenAbout))
-                }
-            }
-            if (navItems.isNotEmpty()) {
-                ThemedCard {
-                    Column {
-                        navItems.forEachIndexed { index, (icon, labelRes, onClick) ->
-                            SettingsNavRow(
-                                icon = icon,
-                                label = stringResource(labelRes),
-                                onClick = onClick,
-                            )
-                            if (index < navItems.lastIndex) {
-                                HorizontalDivider(thickness = 1.dp, color = colors.rule)
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Today Sections Order & Visibility
-            SectionHeading(
-                title = stringResource(R.string.today_heading_today),
-                action = {
-                    TextButton(onClick = { layoutStore.resetSections() }) {
-                        Icon(
-                            imageVector = Icons.Rounded.Refresh,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(text = stringResource(R.string.action_reset))
-                    }
-                },
-            )
-            ThemedCard {
-                Column {
-                    orderedSections.forEachIndexed { index, section ->
-                        val visible = section in visibleSections
-                        ReorderableVisibilityRow(
-                            label = stringResource(section.labelRes),
-                            visible = visible,
-                            canToggle = true,
-                            canMoveUp = index > 0,
-                            canMoveDown = index < orderedSections.lastIndex,
-                            onToggle = { newVisible -> layoutStore.setSectionHidden(section, !newVisible) },
-                            onMoveUp = { layoutStore.moveSections(setOf(index), index - 1) },
-                            onMoveDown = { layoutStore.moveSections(setOf(index), index + 2) },
-                        )
-                        if (index < orderedSections.lastIndex) {
-                            HorizontalDivider(thickness = 1.dp, color = colors.rule)
-                        }
-                    }
-                }
-            }
-
-            // Tools Order & Visibility
-            SectionHeading(
-                title = stringResource(R.string.app_name),
-                action = {
-                    TextButton(onClick = { layoutStore.resetTools() }) {
-                        Icon(
-                            imageVector = Icons.Rounded.Refresh,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(text = stringResource(R.string.action_reset))
-                    }
-                },
-            )
-            ThemedCard {
-                Column {
-                    orderedTools.forEachIndexed { index, tool ->
-                        val visible = tool in visibleTools
-                        ReorderableVisibilityRow(
-                            label = stringResource(tool.labelRes),
-                            visible = visible,
-                            canToggle = tool.canHide,
-                            canMoveUp = index > 0,
-                            canMoveDown = index < orderedTools.lastIndex,
-                            onToggle = { newVisible -> layoutStore.setToolHidden(tool, !newVisible) },
-                            onMoveUp = { layoutStore.moveTools(setOf(index), index - 1) },
-                            onMoveDown = { layoutStore.moveTools(setOf(index), index + 2) },
-                        )
-                        if (index < orderedTools.lastIndex) {
-                            HorizontalDivider(thickness = 1.dp, color = colors.rule)
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-            }
-        }
-    }
-}
-
-@Composable
-private fun ReorderableVisibilityRow(
-    label: String,
-    visible: Boolean,
-    canToggle: Boolean,
-    canMoveUp: Boolean,
-    canMoveDown: Boolean,
-    onToggle: (Boolean) -> Unit,
-    onMoveUp: () -> Unit,
-    onMoveDown: () -> Unit,
-) {
-    val colors = LocalKitbagColors.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyLarge,
-            color = colors.ink,
-            modifier = Modifier.weight(1f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        IconButton(onClick = onMoveUp, enabled = canMoveUp) {
-            Icon(
-                imageVector = Icons.Rounded.ArrowUpward,
-                contentDescription = stringResource(R.string.action_move_up),
-                tint = if (canMoveUp) colors.inkSecondary else colors.inkMuted.copy(alpha = 0.35f),
-            )
-        }
-        IconButton(onClick = onMoveDown, enabled = canMoveDown) {
-            Icon(
-                imageVector = Icons.Rounded.ArrowDownward,
-                contentDescription = stringResource(R.string.action_move_down),
-                tint = if (canMoveDown) colors.inkSecondary else colors.inkMuted.copy(alpha = 0.35f),
-            )
-        }
-        Switch(
-            checked = visible,
-            onCheckedChange = onToggle,
-            enabled = canToggle,
-        )
-    }
-}
-
-@Composable
-private fun SettingsNavRow(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    onClick: () -> Unit,
-) {
-    val colors = LocalKitbagColors.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = colors.accent,
-            modifier = Modifier.size(20.dp),
-        )
-        Spacer(modifier = Modifier.width(12.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyLarge,
-            color = colors.ink,
-            modifier = Modifier.weight(1f),
-        )
-        Icon(
-            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-            contentDescription = null,
-            tint = colors.inkMuted,
-            modifier = Modifier.size(18.dp),
-        )
-    }
-}

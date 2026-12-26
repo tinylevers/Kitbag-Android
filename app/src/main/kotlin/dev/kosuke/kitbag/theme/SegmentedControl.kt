@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
@@ -34,12 +35,14 @@ fun <T> SegmentedControl(
     label: @Composable (T) -> String,
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val colors = LocalKitbagColors.current
     Row(
         modifier = modifier
             .fillMaxWidth()
             .height(IntrinsicSize.Min)
+            .alpha(if (enabled) 1f else 0.4f)
             .clip(RoundedCornerShape(10.dp))
             .background(colors.ink.copy(alpha = 0.07f))
             .padding(2.dp)
@@ -59,7 +62,7 @@ fun <T> SegmentedControl(
                     .background(
                         if (!chosen) Color.Transparent else if (colors.isDark) Color(0xFF636366) else Color.White,
                     )
-                    .selectable(selected = chosen, role = Role.Tab) { onSelect(option) }
+                    .selectable(selected = chosen, enabled = enabled, role = Role.Tab) { onSelect(option) }
                     .padding(horizontal = 8.dp, vertical = 6.dp),
                 contentAlignment = Alignment.Center,
             ) {

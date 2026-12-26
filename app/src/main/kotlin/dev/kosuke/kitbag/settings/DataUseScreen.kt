@@ -504,7 +504,7 @@ private fun refreshChoiceLabel(choice: RefreshChoice): String = when (choice) {
     RefreshChoice.NOT_ON_MOBILE -> stringResource(R.string.data_use_choice_not_on_mobile)
 }
 
-private fun formatByteCount(bytes: Long): String {
+internal fun formatByteCount(bytes: Long): String {
     val safe = bytes.coerceAtLeast(0L)
     if (safe < 1_000L) return "$safe B"
     if (safe < 1_000_000L) {

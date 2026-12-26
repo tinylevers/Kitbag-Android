@@ -232,6 +232,7 @@ class AndroidReminderAlarmBackend(
     companion object {
         const val CHANNEL_ID = "kitbag_reminders"
         private const val REMINDER_URI_SCHEME = "kitbag-reminder"
+        private const val TEST_DELAY_MILLIS = 5_000L
 
         fun canPostNotifications(context: Context): Boolean {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -247,6 +248,29 @@ class AndroidReminderAlarmBackend(
                 false
             } catch (_: RuntimeException) {
                 false
+            }
+        }
+
+        /** A notification in a few seconds, through the same kind of alarm as the reminders. */
+        fun scheduleTest(context: Context) {
+            val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return
+            val intent = Intent(context, ReminderReceiver::class.java).apply { action = ReminderReceiver.ACTION_TEST }
+            val pending = PendingIntent.getBroadcast(
+                context,
+                0,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            val at = System.currentTimeMillis() + TEST_DELAY_MILLIS
+            val exactAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
+            try {
+                if (exactAllowed) {
+                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+                } else {
+                    alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+                }
+            } catch (_: SecurityException) {
+                // The system refused the alarm; nothing to show.
             }
         }
 
