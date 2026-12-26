@@ -107,6 +107,9 @@
     <string name="term_heading_label">ページの見出し</string>
     <string name="term_first_day">授業開始日</string>
     <string name="term_last_day">授業終了日</string>
+    <string name="term_set_dates">学期の日付を設定</string>
+    <string name="term_year_previous">前の年</string>
+    <string name="term_year_next">次の年</string>
     <string name="term_date_order_error">終了日は開始日以降にしてください．</string>
     <string name="term_dates_footer">期間によって現在の学期・週番号・授業の表示期間が決まります．</string>
     <string name="term_copy_from">科目をコピーする学期</string>

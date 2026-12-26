@@ -1,7 +1,5 @@
 package dev.kosuke.kitbag.home
 
-import android.content.ActivityNotFoundException
-import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -12,7 +10,6 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -20,7 +17,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -46,7 +42,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Backup
@@ -77,18 +72,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import dev.kosuke.kitbag.R
 import dev.kosuke.kitbag.backup.BackupFolderStore
 import dev.kosuke.kitbag.backup.BackupManager
@@ -99,8 +89,6 @@ import dev.kosuke.kitbag.calendar.DeadlineStore
 import dev.kosuke.kitbag.calendar.NotificationPreferencesStore
 import dev.kosuke.kitbag.calendar.ReminderScheduler
 import dev.kosuke.kitbag.calendar.SubscriptionStore
-import dev.kosuke.kitbag.core.AuthorApp
-import dev.kosuke.kitbag.core.GPA
 import dev.kosuke.kitbag.core.LanguageChoice
 import dev.kosuke.kitbag.core.LayoutWidth
 import dev.kosuke.kitbag.gpa.GpaScreen
@@ -124,7 +112,6 @@ import dev.kosuke.kitbag.theme.ThemeStore
 import dev.kosuke.kitbag.theme.ThemedBackground
 import dev.kosuke.kitbag.theme.ThemedCard
 import dev.kosuke.kitbag.theme.TodayLayout
-import dev.kosuke.kitbag.theme.ToolsLayout
 import dev.kosuke.kitbag.timetable.TimetableScreen
 import dev.kosuke.kitbag.timetable.TimetableStore
 import dev.kosuke.kitbag.weather.UnitPreference

@@ -107,6 +107,9 @@
     <string name="term_heading_label">Heading of the page</string>
     <string name="term_first_day">First day of classes</string>
     <string name="term_last_day">Last day of classes</string>
+    <string name="term_set_dates">Set the dates of the term</string>
+    <string name="term_year_previous">Previous year</string>
+    <string name="term_year_next">Next year</string>
     <string name="term_date_order_error">The last day must not be before the first.</string>
     <string name="term_dates_footer">The dates decide which term is current, the week number, and when classes stop showing.</string>
     <string name="term_copy_from">Start with the courses of</string>

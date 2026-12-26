@@ -12,7 +12,6 @@ import dev.kosuke.kitbag.core.DeadlineKind
 import dev.kosuke.kitbag.core.GradeScale
 import dev.kosuke.kitbag.core.LocalDate
 import dev.kosuke.kitbag.core.NoteBook
-import dev.kosuke.kitbag.core.NotificationPreferences
 import dev.kosuke.kitbag.core.Place
 import dev.kosuke.kitbag.core.RefreshChoice
 import dev.kosuke.kitbag.core.TimeOfDay

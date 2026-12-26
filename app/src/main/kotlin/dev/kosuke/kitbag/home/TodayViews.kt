@@ -86,7 +86,6 @@ import dev.kosuke.kitbag.weather.icon
 import dev.kosuke.kitbag.weather.labelRes
 import dev.kosuke.kitbag.weather.symbolColor
 import java.time.Duration
-import java.time.ZonedDateTime
 import java.util.Locale
 import java.util.UUID
 

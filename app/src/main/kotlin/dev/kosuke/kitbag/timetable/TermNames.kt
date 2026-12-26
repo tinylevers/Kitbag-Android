@@ -2,6 +2,7 @@ package dev.kosuke.kitbag.timetable
 
 import android.content.Context
 import dev.kosuke.kitbag.R
+import dev.kosuke.kitbag.core.LocalDate
 import dev.kosuke.kitbag.core.Season
 import dev.kosuke.kitbag.core.Timetable
 
@@ -26,3 +27,18 @@ val Season.labelRes: Int
         Season.FALL -> R.string.season_fall
         Season.WINTER -> R.string.season_winter
     }
+
+/** The season a month of the year falls in. */
+fun seasonOfMonth(month: Int): Season = when (month) {
+    in 1..5 -> Season.SPRING
+    in 6..8 -> Season.SUMMER
+    else -> Season.FALL
+}
+
+/** Plausible first and last days of classes, to start from; they are meant to be edited. */
+fun Season.defaultDates(year: Int): Pair<LocalDate, LocalDate> = when (this) {
+    Season.SPRING -> LocalDate(year, 1, 20) to LocalDate(year, 5, 10)
+    Season.SUMMER -> LocalDate(year, 6, 1) to LocalDate(year, 8, 15)
+    Season.FALL -> LocalDate(year, 9, 1) to LocalDate(year, 12, 20)
+    Season.WINTER -> LocalDate(year, 1, 5) to LocalDate(year, 2, 28)
+}
