@@ -530,7 +530,7 @@ private fun readAppVersionName(context: Context): String = try {
         @Suppress("DEPRECATION")
         pm.getPackageInfo(context.packageName, 0)
     }
-    info.versionName?.takeIf { it.isNotBlank() } ?: "0.1.0"
+    info.versionName?.takeIf { it.isNotBlank() } ?: "0.1.1"
 } catch (_: Exception) {
-    "0.1.0"
+    "0.1.1"
 }
