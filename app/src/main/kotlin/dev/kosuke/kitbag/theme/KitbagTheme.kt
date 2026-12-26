@@ -371,7 +371,8 @@ fun ThemedCard(
     } else {
         BorderStroke(style.strokeWidthDp.dp, colors.rule)
     }
-    val elevation = if (style.usesMaterial) 0.dp else (2f * style.shadowScale).dp
+    val seeThrough = style.usesMaterial || resolvedColor.alpha < 1f
+    val elevation = if (seeThrough) 0.dp else (2f * style.shadowScale).dp
     val padding = contentPadding ?: PaddingValues(style.cardPaddingDp.dp)
     val body: @Composable () -> Unit = {
         Column(

@@ -77,4 +77,18 @@ class DeadlineStoreTests {
         assertEquals(1, quarantined.size)
         assertEquals(corruptText, quarantined.first().readText())
     }
+
+    @Test
+    fun tellsTheScreenAboutAFileThatAnotherStoreSetAside(@TempDir tempDir: Path) {
+        val dataDir = tempDir.toFile()
+        File(dataDir, DeadlineStore.FILE_NAME).writeText("{not valid json")
+
+        // A widget or a reminder reads the file first; the screen still has to say what happened.
+        DeadlineStore(dataDir = dataDir)
+        val screen = DeadlineStore(dataDir = dataDir)
+        assertTrue(screen.setAsideUnreadableFile.value)
+
+        screen.dismissNotices()
+        assertFalse(DeadlineStore(dataDir = dataDir).setAsideUnreadableFile.value)
+    }
 }

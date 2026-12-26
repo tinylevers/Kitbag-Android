@@ -66,6 +66,18 @@ object AppFiles {
         }
     }
 
+    private fun unreadableNotice(file: File) = File(file.parentFile, "${file.name}.unreadable-notice")
+
+    /**
+     * Whether [file] was set aside and the user has not dismissed the message yet. The note is on disk because a
+     * widget, a reminder or a background job may be what finds the damage.
+     */
+    fun hasUnreadableNotice(file: File): Boolean = unreadableNotice(file).exists()
+
+    fun clearUnreadableNotice(file: File) {
+        unreadableNotice(file).delete()
+    }
+
     /**
      * Moves an unreadable [file] to `<stem>.unreadable-<timestamp>.<ext>` in the same directory
      * without overwriting any previously quarantined file.
@@ -94,6 +106,7 @@ object AppFiles {
             if (!candidate.exists()) {
                 try {
                     Files.move(file.toPath(), candidate.toPath())
+                    runCatching { unreadableNotice(file).createNewFile() }
                     return candidate
                 } catch (_: FileAlreadyExistsException) {
                     // Another file was created concurrently; try next unique suffix.

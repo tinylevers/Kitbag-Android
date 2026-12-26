@@ -44,7 +44,13 @@ class TimetableStore(
     init {
         synchronized(ioLock) {
             loadInitial()
+            showPendingNotice()
         }
+    }
+
+    private fun showPendingNotice() {
+        val damaged = listOfNotNull(file, legacyFile).any(AppFiles::hasUnreadableNotice)
+        if (damaged) _setAsideUnreadableFile.value = true
     }
 
     private fun loadInitial() {
@@ -77,6 +83,7 @@ class TimetableStore(
     }
 
     fun dismissUnreadableNotice() {
+        listOfNotNull(file, legacyFile).forEach(AppFiles::clearUnreadableNotice)
         _setAsideUnreadableFile.value = false
     }
 
@@ -86,6 +93,7 @@ class TimetableStore(
 
     fun reload() = synchronized(ioLock) {
         loadInitial()
+        showPendingNotice()
     }
 
     fun orderedTerms(): List<Timetable> = _library.value.ordered

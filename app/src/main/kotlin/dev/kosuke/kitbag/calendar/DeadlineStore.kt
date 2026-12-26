@@ -45,6 +45,7 @@ class DeadlineStore(
     init {
         synchronized(ioLock) {
             loadFromDisk()
+            if (AppFiles.hasUnreadableNotice(file)) _setAsideUnreadableFile.value = true
         }
     }
 
@@ -86,9 +87,11 @@ class DeadlineStore(
 
     fun reload() = synchronized(ioLock) {
         loadFromDisk()
+        if (AppFiles.hasUnreadableNotice(file)) _setAsideUnreadableFile.value = true
     }
 
     fun dismissNotices() {
+        AppFiles.clearUnreadableNotice(file)
         _setAsideUnreadableFile.value = false
         _lastSaveFailed.value = false
     }

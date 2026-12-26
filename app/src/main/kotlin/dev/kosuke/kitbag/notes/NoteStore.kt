@@ -55,6 +55,7 @@ class NoteStore(
 
     init {
         loadFromDisk()
+        if (AppFiles.hasUnreadableNotice(file)) _setAsideUnreadableFile.value = true
     }
 
     /**
@@ -140,6 +141,7 @@ class NoteStore(
     }
 
     fun dismissNotices() {
+        AppFiles.clearUnreadableNotice(file)
         _setAsideUnreadableFile.value = false
         _lastSaveFailed.value = false
     }
