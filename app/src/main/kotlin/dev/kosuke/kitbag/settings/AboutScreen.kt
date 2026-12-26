@@ -3,9 +3,7 @@ package dev.kosuke.kitbag.settings
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import androidx.core.net.toUri
-import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -56,6 +54,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.kosuke.kitbag.BuildConfig
 import dev.kosuke.kitbag.R
 import dev.kosuke.kitbag.theme.LocalKitbagColors
 import dev.kosuke.kitbag.theme.LocalKitbagTitleFont
@@ -222,8 +221,6 @@ fun AboutScreen(
     var showFullLicense by rememberSaveable { mutableStateOf(false) }
     var licenseText by remember { mutableStateOf<String?>(null) }
 
-    val appVersion = remember(context) { readAppVersionName(context) }
-
     BackHandler(onBack = onBack)
 
     LaunchedEffect(showFullLicense) {
@@ -318,7 +315,7 @@ fun AboutScreen(
                                 color = colors.inkSecondary,
                             )
                             Text(
-                                text = stringResource(R.string.about_version_fmt, appVersion),
+                                text = stringResource(R.string.about_version_fmt, BuildConfig.VERSION_NAME),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = colors.inkMuted,
                             )
@@ -520,17 +517,4 @@ private fun openExternalUrl(context: Context, url: String) {
     } catch (_: ActivityNotFoundException) {
         // No browser installed to handle the link.
     }
-}
-
-private fun readAppVersionName(context: Context): String = try {
-    val pm = context.packageManager
-    val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        pm.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(0))
-    } else {
-        @Suppress("DEPRECATION")
-        pm.getPackageInfo(context.packageName, 0)
-    }
-    info.versionName?.takeIf { it.isNotBlank() } ?: "0.1.1"
-} catch (_: Exception) {
-    "0.1.1"
 }
