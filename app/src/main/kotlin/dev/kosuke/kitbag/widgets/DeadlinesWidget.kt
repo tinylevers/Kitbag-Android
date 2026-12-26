@@ -1,5 +1,7 @@
 package dev.kosuke.kitbag.widgets
 
+import dev.kosuke.kitbag.support.format
+import dev.kosuke.kitbag.support.displayText
 import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.Composable
@@ -96,12 +98,16 @@ class DeadlinesWidget : GlanceAppWidget() {
     private fun load(context: Context): Pair<DeadlinesWidgetSnapshot, Context> {
         val store = DeadlineStore.forContext(context)
         val localized = context.inAppLanguage()
+        val timetables = TimetableStore.forContext(context)
         val snapshot = WidgetSnapshotBuilder.buildDeadlines(
             book = store.book.value,
             now = Instant.now(),
             zone = ZoneId.systemDefault(),
             maxItems = 6,
             locale = localized.resources.configuration.locales[0],
+            courseCode = { timetables.course(it)?.code },
+            dateText = { it.format("MMMEd", localized.resources.configuration.locales[0]) },
+            timeText = { it.displayText(localized) },
         )
         return snapshot to localized
     }
@@ -305,7 +311,7 @@ private fun DeadlineWidgetRow(
                     maxLines = 1,
                 )
                 Text(
-                    text = item.dueText,
+                    text = listOfNotNull(item.courseCode, item.dueText).joinToString(" · "),
                     style = TextStyle(
                         color = if (item.isOverdue) {
                             GlanceTheme.colors.error

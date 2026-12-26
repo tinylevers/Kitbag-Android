@@ -1,5 +1,6 @@
 package dev.kosuke.kitbag.widgets
 
+import dev.kosuke.kitbag.support.displayText
 import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.Composable
@@ -92,6 +93,7 @@ class TimetableWidget : GlanceAppWidget() {
             now = now,
             zone = zone,
             locale = localized.resources.configuration.locales[0],
+            timeText = { it.displayText(localized) },
         )
         return snapshot to localized
     }

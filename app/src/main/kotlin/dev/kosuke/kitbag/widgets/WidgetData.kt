@@ -64,6 +64,7 @@ data class DeadlineWidgetItem(
     val id: UUID,
     val title: String,
     val dueText: String,
+    val courseCode: String? = null,
     val isOverdue: Boolean,
     val isExam: Boolean,
 )
@@ -97,6 +98,7 @@ object WidgetSnapshotBuilder {
         now: Instant,
         zone: ZoneId,
         locale: Locale = Locale.getDefault(),
+        timeText: (TimeOfDay) -> String = ::clockText,
     ): TimetableWidgetSnapshot {
         val activeTerm = library.active(now, zone)
             ?: return TimetableWidgetSnapshot(
@@ -115,7 +117,7 @@ object WidgetSnapshotBuilder {
             val endInstant = instantOn(today, slot.meeting.end, zone)
             val isInProgress = !now.isBefore(startInstant) && now.isBefore(endInstant)
             val isOver = !now.isBefore(endInstant)
-            slot.toWidgetItem(isInProgress = isInProgress, isOver = isOver)
+            slot.toWidgetItem(isInProgress = isInProgress, isOver = isOver, timeText = timeText)
         }
 
         val inProgressToday = todayItems.firstOrNull { it.isInProgress }
@@ -145,7 +147,8 @@ object WidgetSnapshotBuilder {
                     }
                 }
                 val dayLabel = wrappedDay.toJavaLocalDate().dayOfWeek.getDisplayName(TextStyle.SHORT, locale)
-                currentOrNext = wrappedSlot?.toWidgetItem(isInProgress = false, isOver = false)?.copy(dayLabel = dayLabel)
+                currentOrNext = wrappedSlot?.toWidgetItem(isInProgress = false, isOver = false, timeText = timeText)
+                    ?.copy(dayLabel = dayLabel)
                 isCurrentInProgress = false
             }
         }
@@ -159,7 +162,7 @@ object WidgetSnapshotBuilder {
                 DayScheduleSummary(
                     day = day,
                     slotCount = daySlots.size,
-                    firstStartText = daySlots.firstOrNull()?.meeting?.start?.let(::formatTime),
+                    firstStartText = daySlots.firstOrNull()?.meeting?.start?.let(timeText),
                     isToday = day == todayWeekday,
                 )
             }
@@ -180,6 +183,9 @@ object WidgetSnapshotBuilder {
         zone: ZoneId,
         maxItems: Int = 5,
         locale: Locale = Locale.getDefault(),
+        courseCode: (UUID) -> String? = { null },
+        dateText: (LocalDate) -> String = { it.displayText(locale) },
+        timeText: (TimeOfDay) -> String = ::clockText,
     ): DeadlinesWidgetSnapshot {
         val today = LocalDate.from(now, zone)
         val openDeadlines = book.deadlines
@@ -200,11 +206,9 @@ object WidgetSnapshotBuilder {
             DeadlineWidgetItem(
                 id = deadline.id,
                 title = deadline.title,
-                dueText = if (deadline.time != null) {
-                    "${deadline.date.displayText(locale)} ${formatTime(deadline.time!!)}"
-                } else {
-                    deadline.date.displayText(locale)
-                },
+                dueText = listOfNotNull(dateText(deadline.date), deadline.time?.let(timeText))
+                    .joinToString(" "),
+                courseCode = deadline.courseID?.let(courseCode),
                 isOverdue = overdue,
                 isExam = deadline.kind == DeadlineKind.EXAM,
             )
@@ -232,13 +236,14 @@ object WidgetSnapshotBuilder {
     private fun Timetable.Slot.toWidgetItem(
         isInProgress: Boolean,
         isOver: Boolean,
+        timeText: (TimeOfDay) -> String,
     ): TimetableWidgetItem = TimetableWidgetItem(
         courseId = course.id,
         code = course.code,
         title = course.title,
         location = meeting.location,
-        startText = formatTime(meeting.start),
-        endText = formatTime(meeting.end),
+        startText = timeText(meeting.start),
+        endText = timeText(meeting.end),
         colorHex = course.color.widgetColorHex(),
         isInProgress = isInProgress,
         isOver = isOver,
@@ -255,8 +260,8 @@ object WidgetSnapshotBuilder {
             ).toInstant()
         }
 
-    private fun formatTime(time: TimeOfDay): String =
-        "%02d:%02d".format(Locale.ROOT, time.hour, time.minute)
+    /** For callers without a device to ask how it writes the time. */
+    private fun clockText(time: TimeOfDay): String = "%02d:%02d".format(Locale.ROOT, time.hour, time.minute)
 }
 
 /**
