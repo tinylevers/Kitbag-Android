@@ -119,6 +119,7 @@ import dev.kosuke.kitbag.core.USUAL_REMINDER
 import dev.kosuke.kitbag.core.Weekday
 import dev.kosuke.kitbag.home.ModuleTopBar
 import dev.kosuke.kitbag.support.ShareHelper
+import dev.kosuke.kitbag.timetable.termName
 import dev.kosuke.kitbag.theme.KitbagColors
 import dev.kosuke.kitbag.theme.LocalKitbagColors
 import dev.kosuke.kitbag.theme.SectionHeading
@@ -130,6 +131,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import java.time.Duration
 import java.time.Instant
 import java.time.YearMonth
 import java.time.ZoneId
@@ -269,11 +271,12 @@ fun CalendarScreen(
                     }
                     return@launch
                 }
+                // From two months back to a little over a year ahead, as on iOS.
+                val importNow = Instant.now()
                 val window = InstantInterval(
-                    start = today.addingDays(-1).atStartOfDay(zone),
-                    end = today.addingDays(367).atStartOfDay(zone),
+                    start = importNow.minus(Duration.ofDays(60)),
+                    end = importNow.plus(Duration.ofDays(400)),
                 )
-                val endLimitDay = today.addingDays(366)
                 val candidates = DeadlineImport.deadlines(
                     events = events,
                     courses = allCourses,
@@ -281,7 +284,7 @@ fun CalendarScreen(
                     zone = zone,
                     window = window,
                     defaultAlerts = { kind -> preferences.alerts(kind) },
-                ).filter { it.date >= today && it.date <= endLimitDay }
+                )
                 if (candidates.isEmpty()) {
                     status = CalendarStatus.ImportNoneInWindow
                 } else {
@@ -387,7 +390,7 @@ fun CalendarScreen(
                                 text = { Text(stringResource(R.string.calendar_export_deadlines_ics)) },
                                 onClick = {
                                     showMenu = false
-                                    exportDeadlinesIcsLauncher.launch("kitbag-deadlines.ics")
+                                    exportDeadlinesIcsLauncher.launch("Deadlines.ics")
                                 },
                             )
                             val exportTerm = activeTerm ?: library.ordered.firstOrNull()
@@ -396,7 +399,10 @@ fun CalendarScreen(
                                     text = { Text(stringResource(R.string.calendar_export_classes_ics)) },
                                     onClick = {
                                         showMenu = false
-                                        exportClassesIcsLauncher.launch("kitbag-classes.ics")
+                                        val name = exportTerm?.termName(context).orEmpty()
+                                        exportClassesIcsLauncher.launch(
+                                            ShareHelper.sanitizeFileName("$name.ics", fallback = "Classes.ics"),
+                                        )
                                     },
                                 )
                             }
@@ -404,7 +410,7 @@ fun CalendarScreen(
                                 text = { Text(stringResource(R.string.calendar_export_deadlines_json)) },
                                 onClick = {
                                     showMenu = false
-                                    exportDeadlinesJsonLauncher.launch("deadlines.json")
+                                    exportDeadlinesJsonLauncher.launch("Deadlines.json")
                                 },
                             )
                             HorizontalDivider(thickness = 1.dp, color = colors.rule)

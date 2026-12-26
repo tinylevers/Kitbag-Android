@@ -267,7 +267,7 @@ fun TimetableScreen(
                                 onClick = {
                                     showMenu = false
                                     val safeBase = ShareHelper.sanitizeFileName(
-                                        "${termDisplayTitle(selectedTerm)}.json",
+                                        "${selectedTerm.termName(context)}.json",
                                         fallback = "timetable.json",
                                     )
                                     createJsonLauncher.launch(safeBase)

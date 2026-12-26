@@ -333,6 +333,11 @@ class KitbagViewModel(
             val uri = intent.data ?: return
             intent.data = null
             intent.putExtra(EXTRA_INTENT_CONSUMED, true)
+            // `kitbag://<tool>` opens a tool, as on iOS; anything else is a backup file to open.
+            if (uri.scheme == "kitbag") {
+                uri.host?.let(ModuleId::fromRawValue)?.let { openModule(ModuleRoute.fromModuleId(it)) }
+                return
+            }
             viewModelScope.launch {
                 val outcome = withContext(Dispatchers.IO) {
                     inspectUriToTempFile(getApplication(), backupManager, uri)
