@@ -536,7 +536,12 @@ private fun BlockedWeatherState(
                     textAlign = TextAlign.Center,
                 )
                 Text(
-                    text = blockMessage(block, connection),
+                    // "Pull down" would point at nothing here: there is no forecast to pull.
+                    text = if (block == FetchBlock.MANUAL_ONLY) {
+                        stringResource(R.string.weather_manual_hint)
+                    } else {
+                        blockMessage(block, connection)
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.inkSecondary,
                     textAlign = TextAlign.Center,
