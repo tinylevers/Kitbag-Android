@@ -56,6 +56,21 @@ class DeadlineStoreTests {
     }
 
     @Test
+    fun savingAnOpenFormKeepsALaterDone(@TempDir tempDir: Path) {
+        val essay = Deadline(title = "Essay", date = LocalDate(2026, 10, 25))
+        val screen = DeadlineStore(dataDir = tempDir.toFile())
+        screen.upsert(essay)
+
+        // A widget marks it done while its form is open; the form then saves a new title.
+        DeadlineStore(dataDir = tempDir.toFile()).setDone(essay.id, true)
+        screen.upsert(essay.copy(title = "Essay draft"), openedAs = essay)
+
+        val saved = DeadlineStore(dataDir = tempDir.toFile()).book.value.deadline(essay.id)!!
+        assertEquals("Essay draft", saved.title)
+        assertTrue(saved.isDone)
+    }
+
+    @Test
     fun setsAsideUnreadableDeadlinesFileWithoutOverwriting(@TempDir tempDir: Path) {
         val dataDir = tempDir.toFile()
         val file = File(dataDir, DeadlineStore.FILE_NAME)

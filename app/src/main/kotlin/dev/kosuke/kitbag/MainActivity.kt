@@ -1,5 +1,6 @@
 package dev.kosuke.kitbag
 
+import dev.kosuke.kitbag.core.LocalDate
 import dev.kosuke.kitbag.settings.AppIcons
 import android.Manifest
 import android.app.Application
@@ -514,7 +515,7 @@ class MainActivity : AppCompatActivity() {
                 val subscribedToday = remember(subscriptions, eventsVersion, now, zone) {
                     vm.subscriptionStore.upcomingForToday(now = now, zone = zone, daysAhead = TodayModel.DAYS_AHEAD)
                         .filterNot { it.event.isCompleted }
-                        .map { SubscribedTodayItem.from(it, zone) }
+                        .map { SubscribedTodayItem.from(it, zone, LocalDate.from(now, zone)) }
                 }
                 val todayModel = remember(library, deadlineBook, noteBook, forecast, subscribedToday, now, zone) {
                     TodayModel.from(

@@ -536,7 +536,7 @@ fun TimetableScreen(
                 now = now,
                 zone = zone,
                 onSave = { saved ->
-                    deadlineStore.upsert(saved)
+                    deadlineStore.upsert(saved, openedAs = existing)
                     deadlineBeingEdited = null
                 },
                 onDelete = existing?.let { target ->

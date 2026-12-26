@@ -51,8 +51,11 @@ class DeadlineStore(
 
     internal fun <T> withFileLock(block: () -> T): T = synchronized(ioLock) { block() }
 
-    fun upsert(deadline: Deadline) = synchronized(ioLock) {
-        persist(latest().upserted(deadline))
+    /** [openedAs] is the deadline as a form opened it, so that saving the form does not undo a later "Done". */
+    fun upsert(deadline: Deadline, openedAs: Deadline? = null) = synchronized(ioLock) {
+        val book = latest()
+        val saved = openedAs?.let { deadline.savingOver(book.deadline(deadline.id), it) } ?: deadline
+        persist(book.upserted(saved))
     }
 
     fun add(deadline: Deadline) = synchronized(ioLock) {

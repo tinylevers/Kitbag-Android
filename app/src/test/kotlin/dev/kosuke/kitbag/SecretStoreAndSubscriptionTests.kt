@@ -133,6 +133,44 @@ class SecretStoreAndSubscriptionTests {
     }
 
     @Test
+    fun anAllDayEventOfSeveralDaysIsShownWhileItIsUnderWay(@TempDir tempDir: Path) = runTest {
+        val sampleIcs = """
+            BEGIN:VCALENDAR
+            VERSION:2.0
+            BEGIN:VEVENT
+            UID:fair@example.edu
+            DTSTART;VALUE=DATE:20261020
+            DTEND;VALUE=DATE:20261023
+            SUMMARY:Career fair
+            END:VEVENT
+            END:VCALENDAR
+        """.trimIndent()
+        val network = object : NetworkMonitor {
+            override val connectionFlow: StateFlow<Connection> = MutableStateFlow(Connection.WIFI)
+            override fun currentConnection(): Connection = Connection.WIFI
+        }
+        val http = object : EphemeralHttpClient {
+            override suspend fun fetch(url: String, allowMetered: Boolean): EphemeralHttpResponse =
+                EphemeralHttpResponse(200, sampleIcs.toByteArray(Charsets.UTF_8), sampleIcs.length.toLong())
+        }
+        val secondDay = Instant.parse("2026-10-21T10:00:00Z")
+        val store = SubscriptionStore(
+            dataDir = tempDir.toFile(),
+            secretStore = InMemorySecretStore(),
+            dataUse = DataUseStore(InMemoryKeyValueStore(), network, http),
+            nowProvider = { secondDay },
+            zoneProvider = { ZoneOffset.UTC },
+        )
+        store.add("Fair", "https://calendar.example.edu/fair.ics")
+
+        assertEquals(1, store.occurrencesOn(LocalDate(2026, 10, 22), ZoneOffset.UTC).size)
+        assertEquals(0, store.occurrencesOn(LocalDate(2026, 10, 23), ZoneOffset.UTC).size)
+        val counts = store.counts(LocalDate(2026, 10, 1), LocalDate(2026, 10, 31), ZoneOffset.UTC)
+        assertEquals(listOf(20, 21, 22), counts.keys.map { it.day }.sorted())
+        assertEquals(1, store.upcomingForToday(secondDay, ZoneOffset.UTC).size)
+    }
+
+    @Test
     fun rejectsNonCalendarAddress(@TempDir tempDir: Path) = runTest {
         val network = object : NetworkMonitor {
             override val connectionFlow: StateFlow<Connection> = MutableStateFlow(Connection.WIFI)

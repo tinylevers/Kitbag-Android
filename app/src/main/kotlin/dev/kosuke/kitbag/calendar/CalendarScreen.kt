@@ -619,7 +619,7 @@ fun CalendarScreen(
             now = now,
             zone = zone,
             onSave = { saved ->
-                deadlineStore.upsert(saved)
+                deadlineStore.upsert(saved, openedAs = existing)
                 editingDeadline = null
             },
             onDelete = existing?.let { target ->

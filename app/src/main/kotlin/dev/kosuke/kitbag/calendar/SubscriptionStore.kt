@@ -7,7 +7,6 @@ import dev.kosuke.kitbag.core.DataSource
 import dev.kosuke.kitbag.core.FetchBlock
 import dev.kosuke.kitbag.core.FetchDecision
 import dev.kosuke.kitbag.core.ICalendar
-import dev.kosuke.kitbag.core.InstantInterval
 import dev.kosuke.kitbag.core.IsoInstantSerializer
 import dev.kosuke.kitbag.core.LocalDate
 import dev.kosuke.kitbag.core.Recurrence
@@ -75,6 +74,8 @@ data class SubscribedOccurrence(
         get() = "$subscriptionId:${event.id}:${start.epochSecond}"
 
     fun day(zone: ZoneId): LocalDate = event.day(start, zone)
+
+    fun days(zone: ZoneId): ClosedRange<LocalDate> = event.days(start, zone)
 }
 
 @Serializable
@@ -336,29 +337,21 @@ class SubscriptionStore(
         }
         val subs = snapshot.first
         val eventsMap = snapshot.second
-        // Pad window by 1 day on both sides because all-day events anchor at UTC midnight.
-        val window = InstantInterval(
-            start = startDay.addingDays(-1).atStartOfDay(zone),
-            end = endDay.addingDays(2).atStartOfDay(zone).minusNanos(1L),
-        )
         val result = ArrayList<SubscribedOccurrence>()
         for ((subId, events) in eventsMap) {
             if (subscriptionIds != null && subId !in subscriptionIds) continue
             val sub = subs[subId] ?: continue
             for (event in events) {
-                for (occ in event.occurrences(window = window, zone = zone)) {
-                    val occDay = occ.event.day(occ.start, zone)
-                    if (occDay >= startDay && occDay <= endDay) {
-                        result.add(
-                            SubscribedOccurrence(
-                                subscriptionId = subId,
-                                subscriptionName = sub.name,
-                                event = occ.event,
-                                start = occ.start,
-                                end = occ.end,
-                            ),
-                        )
-                    }
+                for (occ in event.occurrences(startDay, endDay, zone)) {
+                    result.add(
+                        SubscribedOccurrence(
+                            subscriptionId = subId,
+                            subscriptionName = sub.name,
+                            event = occ.event,
+                            start = occ.start,
+                            end = occ.end,
+                        ),
+                    )
                 }
             }
         }
@@ -381,8 +374,12 @@ class SubscriptionStore(
         if (list.isEmpty()) return emptyMap()
         val map = LinkedHashMap<LocalDate, Int>()
         for (occ in list) {
-            val day = occ.day(zone)
-            map[day] = (map[day] ?: 0) + 1
+            val days = occ.days(zone)
+            var day = maxOf(days.start, startDay)
+            while (day <= minOf(days.endInclusive, endDay)) {
+                map[day] = (map[day] ?: 0) + 1
+                day = day.addingDays(1)
+            }
         }
         return map
     }
@@ -402,7 +399,7 @@ class SubscriptionStore(
         return occurrences(startDay = today, endDay = endDay, zone = zone, subscriptionIds = todayIds)
             .filter { occ ->
                 if (occ.event.isAllDay) {
-                    occ.day(zone) >= today
+                    occ.days(zone).endInclusive >= today
                 } else {
                     val cutoff = occ.end ?: occ.start
                     !cutoff.isBefore(now)

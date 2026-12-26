@@ -60,6 +60,13 @@ data class Deadline(
     val alerts: List<DeadlineAlert> = DeadlineAlert.standard(kind),
     val sourceUID: String? = null,
 ) {
+    /**
+     * What to save from a form opened on [openedAs], when the deadline may have changed meanwhile (a notification's
+     * or a widget's "Done"): what the form did not change stays as it is in [current].
+     */
+    fun savingOver(current: Deadline?, openedAs: Deadline): Deadline =
+        if (current != null && isDone == openedAs.isDone) copy(isDone = current.isDone) else this
+
     fun dueInstant(zone: ZoneId): Instant {
         val effectiveTime = time ?: TimeOfDay.of(23, 59)
         return if (effectiveTime.minutes >= 1440) {

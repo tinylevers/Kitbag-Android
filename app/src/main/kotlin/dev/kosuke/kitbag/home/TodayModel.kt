@@ -27,14 +27,15 @@ data class SubscribedTodayItem(
     val isAllDay: Boolean,
 ) {
     companion object {
-        fun from(occ: SubscribedOccurrence, zone: ZoneId): SubscribedTodayItem {
+        fun from(occ: SubscribedOccurrence, zone: ZoneId, today: LocalDate): SubscribedTodayItem {
             val startZdt = occ.start.atZone(zone)
             val time = if (occ.event.isAllDay) null else TimeOfDay.of(startZdt.hour, startZdt.minute)
             return SubscribedTodayItem(
                 id = occ.id,
                 title = occ.event.title.ifBlank { occ.subscriptionName },
                 subscriptionName = occ.subscriptionName,
-                day = occ.day(zone),
+                // An event of several days that is under way counts as today's.
+                day = maxOf(today, occ.day(zone)),
                 startTime = time,
                 isAllDay = occ.event.isAllDay,
             )

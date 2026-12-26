@@ -109,6 +109,32 @@ data class CalendarEvent(
     fun day(of: Instant, zone: ZoneId): LocalDate =
         LocalDate.from(of, if (isAllDay) ZoneOffset.UTC else zone)
 
+    /**
+     * The days an occurrence starting at [of] covers. An all-day event can cover several (its end is the day after the
+     * last one); any other counts on the day it starts.
+     */
+    fun days(of: Instant, zone: ZoneId): ClosedRange<LocalDate> {
+        val first = day(of, zone)
+        val end = end
+        if (!isAllDay || end == null) return first..first
+        val last = day(of.plus(Duration.between(start, end)).minusSeconds(1), zone)
+        return first..maxOf(first, last)
+    }
+
+    /** The occurrences that cover any day from [first] to [last], those already under way on [first] included. */
+    fun occurrences(first: LocalDate, last: LocalDate, zone: ZoneId): List<Occurrence> {
+        val length = end?.let { Duration.between(start, it) }?.takeUnless { it.isNegative } ?: Duration.ZERO
+        // An all-day start is midnight UTC of its day: take a day of slack on each side, then judge each by its days.
+        val window = InstantInterval(
+            start = first.atStartOfDay(zone).minus(length).minus(Duration.ofDays(1)),
+            end = last.addingDays(1).atStartOfDay(zone).plus(Duration.ofDays(1)),
+        )
+        return occurrences(window, zone).filter {
+            val days = days(it.start, zone)
+            days.start <= last && days.endInclusive >= first
+        }
+    }
+
     fun occurrences(window: InstantInterval, zone: ZoneId): List<Occurrence> {
         val duration = end?.let { Duration.between(start, it) }
         val rule = recurrence
