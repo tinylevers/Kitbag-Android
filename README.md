@@ -20,6 +20,8 @@ changing phones.
 `tools/ios-interop/run.sh <Kitbag iOS checkout>` checks this on a Mac: it compiles the iOS app's own reading and writing
 code, writes the fixtures the Android tests read, and reads back what Android writes.
 
+Where the app differs from the iOS app, and why, is in [`docs/differences-from-ios.md`](docs/differences-from-ios.md).
+
 ## Build and test
 
 Requires JDK 21 and the Android SDK (`ANDROID_HOME`).
