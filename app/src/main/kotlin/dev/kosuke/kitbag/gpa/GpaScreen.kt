@@ -83,6 +83,7 @@ import kotlinx.coroutines.withContext
 import java.time.Year
 import java.util.Locale
 import java.util.UUID
+import dev.kosuke.kitbag.core.ReportedCourse
 
 private data class HypotheticalCourse(
     val id: UUID = UUID.randomUUID(),
@@ -989,6 +990,12 @@ fun GpaScreen(
     }
 
     pdfImportPreview?.let { previewTerms ->
+        val firstSemesterFmt = stringResource(R.string.gpa_import_term_first_fmt)
+        val secondSemesterFmt = stringResource(R.string.gpa_import_term_second_fmt)
+        val titleFor = { term: ReportedTerm ->
+            val format = if (term.semester == ReportedCourse.Semester.FIRST) firstSemesterFmt else secondSemesterFmt
+            String.format(Locale.ROOT, format, term.year)
+        }
         val totalCourses = previewTerms.sumOf { it.courses.size }
         AlertDialog(
             onDismissRequest = { pdfImportPreview = null },
@@ -1017,7 +1024,7 @@ fun GpaScreen(
                     HorizontalDivider(thickness = 1.dp, color = colors.rule)
                     for (t in previewTerms) {
                         Text(
-                            text = t.title,
+                            text = titleFor(t),
                             style = MaterialTheme.typography.titleSmall,
                             color = colors.ink,
                         )
@@ -1034,7 +1041,7 @@ fun GpaScreen(
             confirmButton = {
                 Button(
                     onClick = {
-                        GradeReportImporter.apply(previewTerms, timetableStore)
+                        GradeReportImporter.apply(previewTerms, timetableStore, titleFor)
                         gradeScaleStore.adoptInUse()
                         pdfImportPreview = null
                     },

@@ -23,7 +23,6 @@
     <string name="action_remove">削除</string>
     <string name="coming_in_k14_title">準備中</string>
     <string name="coming_in_k14_body">このツールは次のマイルストーンで実装予定です．</string>
-    <string name="author_app_open_hint">インストール済みの場合はアプリを開き，未インストールの場合はストアページを開きます</string>
 
     <!-- Themes & Styles -->
     <string name="settings_appearance">外観</string>
@@ -315,8 +314,6 @@
     <string name="deadline_alert_on_day">当日</string>
     <string name="deadline_alert_minutes_before_fmt">%1$d 分前</string>
     <string name="deadline_alert_hours_before_fmt">%1$d 時間前</string>
-    <string name="deadline_alert_days_before_fmt">%1$d 日前</string>
-    <string name="deadline_alert_weeks_before_fmt">%1$d 週間前</string>
     <string name="deadline_alert_already_passed">経過済み</string>
     <string name="deadline_alert_after_quiet">おやすみ時間後</string>
     <string name="deadline_alert_custom">カスタム…</string>
@@ -357,7 +354,6 @@
     <string name="reminders_morning_time">朝の通知時刻</string>
     <string name="reminders_follow_up">未完了の場合に再通知</string>
     <string name="reminders_follow_up_never">しない</string>
-    <string name="reminders_follow_up_days_fmt">%1$d 日間の朝</string>
     <string name="reminders_classes_section">授業</string>
     <string name="reminders_enable_classes">授業開始前に通知する</string>
     <string name="reminders_lead_minutes_fmt">%1$d 分前</string>
@@ -594,4 +590,39 @@
     <string name="calendar_month_year_pattern">yyyy年M月</string>
     <string name="deadline_notifications_off_notice">通知がオフのため，知らせは表示されません．</string>
     <string name="action_open_settings">設定を開く</string>
+    <plurals name="deadline_alert_days_before">
+        <item quantity="other">%1$d 日前</item>
+    </plurals>
+    <plurals name="deadline_alert_weeks_before">
+        <item quantity="other">%1$d 週間前</item>
+    </plurals>
+    <plurals name="reminders_follow_up_days">
+        <item quantity="other">%1$d 日間の朝</item>
+    </plurals>
+    <string-array name="compass_points">
+        <item>北</item>
+        <item>北北東</item>
+        <item>北東</item>
+        <item>東北東</item>
+        <item>東</item>
+        <item>東南東</item>
+        <item>南東</item>
+        <item>南南東</item>
+        <item>南</item>
+        <item>南南西</item>
+        <item>南西</item>
+        <item>西南西</item>
+        <item>西</item>
+        <item>西北西</item>
+        <item>北西</item>
+        <item>北北西</item>
+    </string-array>
+    <string name="backup_error_folder">バックアップ先のフォルダを使えません．選び直してください．</string>
+    <string name="backup_error_write">今日のバックアップをフォルダに書き込めませんでした．</string>
+    <string name="backup_error_export">自動バックアップに失敗しました．</string>
+    <string name="backup_safety_item_fmt">復元前：%1$s</string>
+    <string name="backup_folder_default_name">バックアップ</string>
+    <string name="gpa_import_term_first_fmt">%1$d年度 前期</string>
+    <string name="gpa_import_term_second_fmt">%1$d年度 後期</string>
+    <string name="weather_duration_fmt">%1$d時間%2$d分</string>
 </resources>

@@ -83,6 +83,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
+import androidx.compose.ui.res.pluralStringResource
 
 private val CLASS_LEAD_OPTIONS = listOf(5, 10, 15, 20, 30, 45, 60)
 
@@ -311,7 +312,7 @@ fun RemindersSettingsScreen(
                                 val followLabel = if (prefs.followUpDays == 0) {
                                     stringResource(R.string.reminders_follow_up_never)
                                 } else {
-                                    stringResource(R.string.reminders_follow_up_days_fmt, prefs.followUpDays)
+                                    pluralStringResource(R.plurals.reminders_follow_up_days, prefs.followUpDays, prefs.followUpDays)
                                 }
                                 Text(followLabel)
                                 Spacer(modifier = Modifier.width(4.dp))
@@ -325,7 +326,7 @@ fun RemindersSettingsScreen(
                                     val label = if (days == 0) {
                                         stringResource(R.string.reminders_follow_up_never)
                                     } else {
-                                        stringResource(R.string.reminders_follow_up_days_fmt, days)
+                                        pluralStringResource(R.plurals.reminders_follow_up_days, days, days)
                                     }
                                     DropdownMenuItem(
                                         text = { Text(label) },

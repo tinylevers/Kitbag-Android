@@ -177,12 +177,14 @@ class WeatherFormat(
             "W", "WNW", "NW", "NNW",
         )
 
-        fun compass(degrees: Double): String {
-            if (!degrees.isFinite()) return "—"
+        /** Index of the nearest of the 16 compass points, or null for a direction that is not a number. */
+        fun compassIndex(degrees: Double): Int? {
+            if (!degrees.isFinite()) return null
             val normalized = ((degrees % 360.0) + 360.0) % 360.0
-            val index = ((normalized / 22.5) + 0.5).toInt() % COMPASS_POINTS.size
-            return COMPASS_POINTS[index]
+            return ((normalized / 22.5) + 0.5).toInt() % COMPASS_POINTS.size
         }
+
+        fun compass(degrees: Double): String = compassIndex(degrees)?.let { COMPASS_POINTS[it] } ?: "—"
     }
 }
 

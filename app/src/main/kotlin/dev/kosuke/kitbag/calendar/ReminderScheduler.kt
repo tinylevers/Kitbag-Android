@@ -40,6 +40,7 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.UUID
+import dev.kosuke.kitbag.support.displayText
 
 /**
  * Interactive notification action supported on fired deadline notifications.
@@ -93,6 +94,7 @@ interface ReminderAlarmBackend {
  * Localized label provider for reminder notifications, defaulting to English strings in JVM tests.
  */
 interface ReminderStringProvider {
+    fun dateText(date: LocalDate): String = date.text
     fun deadlineKindLabel(kind: DeadlineKind): String
     fun dueBody(dateText: String, timeText: String?): String
     fun followUpTitle(title: String): String
@@ -124,6 +126,9 @@ class ContextReminderStringProvider(
     context: Context,
 ) : ReminderStringProvider {
     private val appContext = context.applicationContext
+
+    override fun dateText(date: LocalDate): String =
+        date.displayText(appContext.inAppLanguage().resources.configuration.locales[0])
 
     override fun deadlineKindLabel(kind: DeadlineKind): String {
         val ctx = appContext.inAppLanguage()
@@ -510,7 +515,7 @@ class ReminderScheduler(
         val kindLabel = strings.deadlineKindLabel(item.deadline.kind)
         val code = courseCode(item.deadline.courseID)?.takeIf { it.isNotBlank() }
         val subtitle = listOfNotNull(code, kindLabel).joinToString(" · ")
-        val dueText = strings.dueBody(item.deadline.date.text, item.deadline.time?.text)
+        val dueText = strings.dueBody(strings.dateText(item.deadline.date), item.deadline.time?.text)
         return when (item.kind) {
             is DeadlineReminder.Kind.Alert -> PendingReminder(
                 id = item.id,
@@ -529,7 +534,7 @@ class ReminderScheduler(
                 title = strings.followUpTitle(item.deadline.title),
                 subtitle = subtitle,
                 body = strings.followUpBody(
-                    listOfNotNull(item.deadline.date.text, item.deadline.time?.text).joinToString(" · "),
+                    listOfNotNull(strings.dateText(item.deadline.date), item.deadline.time?.text).joinToString(" · "),
                 ),
                 fireEpochMillis = item.fireDate.toEpochMilli(),
                 deadlineId = item.deadline.id,

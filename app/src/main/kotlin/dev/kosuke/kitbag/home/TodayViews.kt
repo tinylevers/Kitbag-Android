@@ -54,6 +54,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
 import java.util.UUID
+import dev.kosuke.kitbag.support.displayText
 
 /**
  * Pinned date and active-term masthead for the Home screen.
@@ -766,7 +767,7 @@ private fun DueSoonContent(
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 val dueMeta = listOfNotNull(
-                    deadline.date.text,
+                    deadline.date.displayText(),
                     deadline.time?.text,
                 ).joinToString(" ")
                 Text(
@@ -804,7 +805,7 @@ private fun DueSoonContent(
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 val whenText = listOfNotNull(
-                    item.day.text,
+                    item.day.displayText(),
                     item.startTime?.text,
                 ).joinToString(" ")
                 Text(

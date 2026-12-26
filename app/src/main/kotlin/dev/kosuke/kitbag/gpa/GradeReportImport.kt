@@ -73,6 +73,7 @@ object GradeReportImporter {
     fun apply(
         terms: List<ReportedTerm>,
         store: TimetableStore,
+        titleFor: (ReportedTerm) -> String = { it.title },
     ): ImportSummary {
         var courseCount = 0
         store.updateLibrary { library ->
@@ -83,7 +84,7 @@ object GradeReportImporter {
                 courseCount += reportedTerm.courses.size
                 val updatedTerm = Timetable(
                     id = existing?.id ?: UUID.randomUUID(),
-                    title = reportedTerm.title,
+                    title = titleFor(reportedTerm),
                     year = reportedTerm.year,
                     season = reportedTerm.season,
                     startDate = existing?.startDate,
@@ -108,8 +109,13 @@ object GradeReportImporter {
             it.gradesOnly && it.title == reportedTerm.title
         }?.let { return it }
 
-        return existingTerms.firstOrNull {
+        existingTerms.firstOrNull {
             it.gradesOnly && it.title.endsWith(reportedTerm.title)
+        }?.let { return it }
+
+        // The name depends on the language at the time of the import; the year and season do not.
+        return existingTerms.firstOrNull {
+            it.gradesOnly && it.year == reportedTerm.year && it.season == reportedTerm.season
         }
     }
 

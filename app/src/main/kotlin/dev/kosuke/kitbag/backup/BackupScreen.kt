@@ -128,6 +128,9 @@ private sealed interface BackupStatusBanner {
     }
 }
 
+/** How [BackupManager] starts the file name of the copy it saves before a restore. */
+private const val SAFETY_COPY_PREFIX = "Before restore "
+
 private fun bannerForFailure(failure: BackupFailure): BackupStatusBanner = when (failure) {
     is BackupFailure.NotABackup -> BackupStatusBanner.InvalidArchive
     is BackupFailure.NewerVersion -> BackupStatusBanner.NewerVersion(failure.version)
@@ -468,7 +471,13 @@ fun BackupScreen(
                             )
                             folderState.lastError?.let { err ->
                                 Text(
-                                    text = err,
+                                    text = stringResource(
+                                        when (err) {
+                                            BackupFolderError.FOLDER_UNAVAILABLE -> R.string.backup_error_folder
+                                            BackupFolderError.WRITE_FAILED -> R.string.backup_error_write
+                                            BackupFolderError.EXPORT_FAILED -> R.string.backup_error_export
+                                        },
+                                    ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.danger,
                                 )
@@ -575,7 +584,15 @@ fun BackupScreen(
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = snapshot.name,
+                                            text = if (snapshot.name.startsWith(SAFETY_COPY_PREFIX)) {
+                                                stringResource(
+                                                    R.string.backup_safety_item_fmt,
+                                                    snapshot.name.removePrefix(SAFETY_COPY_PREFIX)
+                                                        .removeSuffix(".${BackupManager.FILE_EXTENSION}"),
+                                                )
+                                            } else {
+                                                snapshot.name
+                                            },
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = colors.ink,
                                             maxLines = 1,
@@ -764,7 +781,7 @@ private fun acquireBackupTreeFolder(
     }
     val displayName = tree.name?.takeIf { it.isNotBlank() }
         ?: uri.lastPathSegment
-        ?: "Backups"
+        ?: context.getString(R.string.backup_folder_default_name)
     if (!previousUriString.isNullOrBlank() && previousUriString != uri.toString()) {
         runCatching {
             context.contentResolver.releasePersistableUriPermission(previousUriString.toUri(), flags)

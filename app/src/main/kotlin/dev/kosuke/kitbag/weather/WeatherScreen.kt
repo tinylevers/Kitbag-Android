@@ -117,6 +117,7 @@ import java.time.format.TextStyle as JavaTextStyle
 import java.time.temporal.WeekFields
 import java.util.Locale
 import kotlin.math.roundToInt
+import androidx.compose.ui.res.stringArrayResource
 
 private const val OPEN_METEO_URL = "https://open-meteo.com/"
 private const val CC_BY_URL = "https://creativecommons.org/licenses/by/4.0/"
@@ -798,11 +799,12 @@ private fun CurrentStatsGrid(
     currentHour: Forecast.Hour?,
     format: WeatherFormat,
 ) {
+    val compassPoints = stringArrayResource(R.array.compass_points)
     val windText = buildString {
         append(format.wind(current.windSpeed))
         current.windDirection?.let { deg ->
             append(" ")
-            append(WeatherFormat.compass(deg))
+            append(WeatherFormat.compassIndex(deg)?.let { compassPoints[it] } ?: "—")
         }
     }
     val pressureText = current.pressure?.let(format::pressure) ?: "—"
@@ -1513,7 +1515,8 @@ private fun HourlyTable(
                             hour.windDirection?.let { deg ->
                                 Icon(
                                     imageVector = Icons.Rounded.Navigation,
-                                    contentDescription = WeatherFormat.compass(deg),
+                                    contentDescription = WeatherFormat.compassIndex(deg)
+                                        ?.let { stringArrayResource(R.array.compass_points)[it] },
                                     tint = colors.inkSecondary,
                                     modifier = Modifier
                                         .size(11.dp)
@@ -2230,7 +2233,10 @@ private fun buildMetricFigures(
             MetricReader.daylightMinutes(day.sunrise, day.sunset)?.let { mins ->
                 val hrs = mins / 60L
                 val rem = mins % 60L
-                add(context.getString(R.string.weather_detail_daylight) to "${hrs}h ${rem}m")
+                add(
+                    context.getString(R.string.weather_detail_daylight) to
+                        context.getString(R.string.weather_duration_fmt, hrs, rem),
+                )
             }
         }
 

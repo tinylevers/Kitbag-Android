@@ -91,6 +91,7 @@ import java.time.ZoneOffset
 import java.time.format.TextStyle
 import java.util.Locale
 import java.util.UUID
+import dev.kosuke.kitbag.support.displayText
 
 /**
  * Full Timetable management module: multi-term switcher, A4 preview & zoom viewer,
@@ -836,13 +837,13 @@ fun TermEditorDialog(
 
                 DateFieldRow(
                     label = stringResource(R.string.term_first_day),
-                    value = startDate?.text,
+                    value = startDate?.displayText(),
                     onPick = { pickingStartDate = true },
                     onClear = { startDate = null },
                 )
                 DateFieldRow(
                     label = stringResource(R.string.term_last_day),
-                    value = endDate?.text,
+                    value = endDate?.displayText(),
                     onPick = { pickingEndDate = true },
                     onClear = { endDate = null },
                 )

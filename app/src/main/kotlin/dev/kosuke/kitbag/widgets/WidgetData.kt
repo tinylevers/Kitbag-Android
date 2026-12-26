@@ -16,6 +16,7 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.Locale
 import java.util.UUID
+import dev.kosuke.kitbag.support.displayText
 
 /**
  * Snapshot entry representing one scheduled class slot in the Timetable home widget.
@@ -161,6 +162,7 @@ object WidgetSnapshotBuilder {
         now: Instant,
         zone: ZoneId,
         maxItems: Int = 5,
+        locale: Locale = Locale.getDefault(),
     ): DeadlinesWidgetSnapshot {
         val today = LocalDate.from(now, zone)
         val openDeadlines = book.deadlines
@@ -182,9 +184,9 @@ object WidgetSnapshotBuilder {
                 id = deadline.id,
                 title = deadline.title,
                 dueText = if (deadline.time != null) {
-                    "${deadline.date.text} ${formatTime(deadline.time!!)}"
+                    "${deadline.date.displayText(locale)} ${formatTime(deadline.time!!)}"
                 } else {
-                    deadline.date.text
+                    deadline.date.displayText(locale)
                 },
                 isOverdue = overdue,
                 isExam = deadline.kind == DeadlineKind.EXAM,

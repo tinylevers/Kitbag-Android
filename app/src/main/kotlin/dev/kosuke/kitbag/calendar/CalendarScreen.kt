@@ -140,6 +140,8 @@ import java.time.format.TextStyle
 import java.time.temporal.WeekFields
 import java.util.Locale
 import java.util.UUID
+import dev.kosuke.kitbag.support.displayText
+import androidx.compose.ui.res.pluralStringResource
 
 private val LocalDateSaver: Saver<LocalDate, String> = Saver(
     save = { it.text },
@@ -830,7 +832,7 @@ private fun MonthCalendarCard(
                         val hasDone = book.on(day, zone).any { it.isDone }
                         val hasExternal = (subscriptionCounts[day] ?: 0) > 0
 
-                        val dayCd = day.text
+                        val dayCd = day.displayText()
                         Box(
                             modifier = Modifier
                                 .weight(1f)
@@ -1303,7 +1305,7 @@ private fun DeadlineRow(
                 }
             }
             val timePart = deadline.time?.text ?: stringResource(R.string.calendar_due_any_time)
-            val whenPart = if (showDate) "${deadline.date.text} · $timePart" else timePart
+            val whenPart = if (showDate) "${deadline.date.displayText()} · $timePart" else timePart
             val courseLabel = course?.code?.takeIf { it.isNotBlank() }
             val meta = listOfNotNull(
                 deadlineKindLabel(deadline.kind),
@@ -1470,7 +1472,7 @@ private fun DeadlineEditorDialog(
                     onClick = { pickingDate = true },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text("${stringResource(R.string.deadline_date_label)}: ${date.text}")
+                    Text("${stringResource(R.string.deadline_date_label)}: ${date.displayText()}")
                 }
 
                 Row(
@@ -1876,7 +1878,7 @@ private fun ImportPreviewDialog(
                             val courseCode = item.courseID?.let { coursesById[it]?.code }
                             val timeStr = item.time?.text ?: stringResource(R.string.calendar_all_day)
                             Text(
-                                text = listOfNotNull(courseCode, item.date.text, timeStr).joinToString(" · "),
+                                text = listOfNotNull(courseCode, item.date.displayText(), timeStr).joinToString(" · "),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.inkSecondary,
                             )
@@ -2223,8 +2225,8 @@ fun describeDeadlineAlert(
         else -> when (alert.unit) {
             DeadlineAlert.Unit.MINUTES -> stringResource(R.string.deadline_alert_minutes_before_fmt, alert.amount)
             DeadlineAlert.Unit.HOURS -> stringResource(R.string.deadline_alert_hours_before_fmt, alert.amount)
-            DeadlineAlert.Unit.DAYS -> stringResource(R.string.deadline_alert_days_before_fmt, alert.amount)
-            DeadlineAlert.Unit.WEEKS -> stringResource(R.string.deadline_alert_weeks_before_fmt, alert.amount)
+            DeadlineAlert.Unit.DAYS -> pluralStringResource(R.plurals.deadline_alert_days_before, alert.amount, alert.amount)
+            DeadlineAlert.Unit.WEEKS -> pluralStringResource(R.plurals.deadline_alert_weeks_before, alert.amount, alert.amount)
         }
     }
     return if (!hasTime && alert.timeOfDay != null) {

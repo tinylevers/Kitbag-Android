@@ -582,11 +582,6 @@ fun AuthorAppsRow(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(
-            text = stringResource(R.string.author_app_open_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = colors.inkMuted,
-        )
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),

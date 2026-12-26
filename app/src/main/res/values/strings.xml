@@ -23,7 +23,6 @@
     <string name="action_remove">Remove</string>
     <string name="coming_in_k14_title">Coming soon</string>
     <string name="coming_in_k14_body">This tool is scheduled for the next milestone.</string>
-    <string name="author_app_open_hint">Opens the app, or its store page if not installed</string>
 
     <!-- Themes & Styles -->
     <string name="settings_appearance">Appearance</string>
@@ -203,7 +202,7 @@
     <string name="gpa_scale_add_grade">Add a grade</string>
     <string name="gpa_scale_editor_footer">Points count in the GPA. A grade with no points (pass, satisfactory, incomplete) is left out of it; its switch says whether it earns the credits.</string>
     <string name="gpa_import_pdf_title">Import grades</string>
-    <string name="gpa_import_pdf_summary_fmt">%1$d courses in %2$d terms. Nothing is added until you press Import.</string>
+    <string name="gpa_import_pdf_summary_fmt">Courses: %1$d · Terms: %2$d. Nothing is added until you press Import.</string>
     <string name="gpa_import_pdf_privacy_note">The terms are named by year and semester and graded on the AA, A, B, C, D scale. The student\'s name and number in the report are not kept.</string>
     <string name="gpa_import_pdf_failed_title">That PDF is not a grade list Kitbag can read.</string>
     <string name="gpa_import_pdf_failed_message">It reads an English grade list PDF in which each course is followed by its credits, grade and term, as some Japanese universities issue. Other layouts are not recognised.</string>
@@ -237,7 +236,7 @@
     <string name="data_use_choice_not_on_mobile">Not on mobile data</string>
     <string name="data_use_used_this_month">Used this month</string>
     <string name="data_use_total">Total</string>
-    <string name="data_use_tally_detail_fmt">Wi-Fi %1$s · mobile %2$s · %3$d updates</string>
+    <string name="data_use_tally_detail_fmt">Wi-Fi %1$s · mobile %2$s · updates: %3$d</string>
     <string name="data_use_last_month_fmt">Last month: Wi-Fi %1$s · mobile %2$s</string>
     <string name="data_use_since_fmt">Since %1$s: Wi-Fi %2$s · mobile %3$s</string>
     <string name="data_use_meter_footer">Counted by Kitbag from what the network reports, headers included. System data usage settings show a little more and cover every app.</string>
@@ -282,7 +281,7 @@
     <string name="calendar_import_error">Could not read that file.</string>
     <string name="calendar_import_no_events">There are no events in that file.</string>
     <string name="calendar_import_none_in_window">There is nothing in that file within the coming year.</string>
-    <string name="calendar_import_count_fmt">Imported %1$d deadlines.</string>
+    <string name="calendar_import_count_fmt">Deadlines imported: %1$d.</string>
     <string name="calendar_import_preview_title">Import</string>
     <string name="calendar_import_preview_header">Choose what to import as deadlines</string>
     <string name="calendar_select_all">All</string>
@@ -315,8 +314,6 @@
     <string name="deadline_alert_on_day">On the day</string>
     <string name="deadline_alert_minutes_before_fmt">%1$d min before</string>
     <string name="deadline_alert_hours_before_fmt">%1$d hr before</string>
-    <string name="deadline_alert_days_before_fmt">%1$d days before</string>
-    <string name="deadline_alert_weeks_before_fmt">%1$d weeks before</string>
     <string name="deadline_alert_already_passed">already passed</string>
     <string name="deadline_alert_after_quiet">after quiet hours</string>
     <string name="deadline_alert_custom">Custom…</string>
@@ -357,7 +354,6 @@
     <string name="reminders_morning_time">Morning reminder time</string>
     <string name="reminders_follow_up">Remind again if not done</string>
     <string name="reminders_follow_up_never">Never</string>
-    <string name="reminders_follow_up_days_fmt">For %1$d mornings</string>
     <string name="reminders_classes_section">Classes</string>
     <string name="reminders_enable_classes">Remind me before classes</string>
     <string name="reminders_lead_minutes_fmt">%1$d min before</string>
@@ -395,7 +391,7 @@
     <string name="notes_add_photo">Add a photo</string>
     <string name="notes_attach_file">Attach a file</string>
     <string name="notes_attach_failed">Could not attach that.</string>
-    <string name="notes_attachments_count_fmt">%1$d attachments</string>
+    <string name="notes_attachments_count_fmt">Attachments: %1$d</string>
     <string name="notes_remove_attachment">Remove attachment</string>
     <string name="notes_open_attachment">Open</string>
     <string name="notes_share">Share</string>
@@ -550,7 +546,7 @@
     <string name="backup_auto_success_fmt">Saved %1$s.</string>
     <string name="backup_auto_failed">Automatic backup failed.</string>
     <string name="backup_restore_confirm_title">Restore this backup?</string>
-    <string name="backup_restore_confirm_body_fmt">Created %1$s (%2$d files, %3$d attachments). Your current data will be replaced after a permanent safety copy is saved.</string>
+    <string name="backup_restore_confirm_body_fmt">Created %1$s (files: %2$d, attachments: %3$d). Your current data will be replaced after a permanent safety copy is saved.</string>
     <string name="backup_restore_confirm_action">Restore</string>
     <string name="backup_restore_success">Backup restored. A safety copy of your previous data was saved.</string>
     <string name="backup_restore_failed">Could not restore backup. Your existing data was not changed.</string>
@@ -594,4 +590,42 @@
     <string name="calendar_month_year_pattern">MMMM yyyy</string>
     <string name="deadline_notifications_off_notice">Notifications are off, so no reminder will appear.</string>
     <string name="action_open_settings">Open settings</string>
+    <plurals name="deadline_alert_days_before">
+        <item quantity="one">%1$d day before</item>
+        <item quantity="other">%1$d days before</item>
+    </plurals>
+    <plurals name="deadline_alert_weeks_before">
+        <item quantity="one">%1$d week before</item>
+        <item quantity="other">%1$d weeks before</item>
+    </plurals>
+    <plurals name="reminders_follow_up_days">
+        <item quantity="one">For %1$d morning</item>
+        <item quantity="other">For %1$d mornings</item>
+    </plurals>
+    <string-array name="compass_points">
+        <item>N</item>
+        <item>NNE</item>
+        <item>NE</item>
+        <item>ENE</item>
+        <item>E</item>
+        <item>ESE</item>
+        <item>SE</item>
+        <item>SSE</item>
+        <item>S</item>
+        <item>SSW</item>
+        <item>SW</item>
+        <item>WSW</item>
+        <item>W</item>
+        <item>WNW</item>
+        <item>NW</item>
+        <item>NNW</item>
+    </string-array>
+    <string name="backup_error_folder">The backup folder is unavailable. Choose it again.</string>
+    <string name="backup_error_write">Today\'s backup could not be written to the folder.</string>
+    <string name="backup_error_export">The automatic backup failed.</string>
+    <string name="backup_safety_item_fmt">Before restore: %1$s</string>
+    <string name="backup_folder_default_name">Backups</string>
+    <string name="gpa_import_term_first_fmt">%1$d First semester</string>
+    <string name="gpa_import_term_second_fmt">%1$d Second semester</string>
+    <string name="weather_duration_fmt">%1$dh %2$dm</string>
 </resources>

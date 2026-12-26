@@ -72,13 +72,15 @@ class DeadlinesWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val (snapshot, localizedContext) = withContext(Dispatchers.IO) {
             val store = DeadlineStore.forContext(context)
+            val localized = context.inAppLanguage()
             val snap = WidgetSnapshotBuilder.buildDeadlines(
                 book = store.book.value,
                 now = Instant.now(),
                 zone = ZoneId.systemDefault(),
                 maxItems = 6,
+                locale = localized.resources.configuration.locales[0],
             )
-            snap to context.inAppLanguage()
+            snap to localized
         }
         val openCalendarIntent = Intent(context, MainActivity::class.java).apply {
             action = ACTION_OPEN_CALENDAR

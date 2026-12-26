@@ -15,6 +15,13 @@ import java.time.Instant
 import java.time.ZoneId
 import java.util.UUID
 
+/** Why the last automatic backup failed; the screen words it in the app's language. */
+enum class BackupFolderError {
+    FOLDER_UNAVAILABLE,
+    WRITE_FAILED,
+    EXPORT_FAILED,
+}
+
 /**
  * Snapshot of the user-selected SAF backup folder and last daily backup run status.
  */
@@ -22,7 +29,7 @@ data class BackupFolderState(
     val folderUri: String? = null,
     val folderName: String? = null,
     val lastBackup: Instant? = null,
-    val lastError: String? = null,
+    val lastError: BackupFolderError? = null,
     val isRunning: Boolean = false,
 )
 
@@ -43,7 +50,7 @@ sealed interface RunOutcome {
     data object NotConfigured : RunOutcome
     data object NotDue : RunOutcome
     data class Written(val fileName: String, val prunedNames: List<String>) : RunOutcome
-    data class Failed(val message: String) : RunOutcome
+    data class Failed(val error: BackupFolderError) : RunOutcome
 }
 
 /**
@@ -90,9 +97,9 @@ class BackupFolderStore(
     }
 
     @Synchronized
-    fun recordError(message: String?) {
+    fun recordError(error: BackupFolderError?) {
         _state.value = _state.value.copy(
-            lastError = message,
+            lastError = error,
         )
     }
 
@@ -159,9 +166,8 @@ class DailyBackupRunner(
         }
         val gateway = gatewayProvider(uri)
         if (gateway == null) {
-            val msg = "Backup folder is unavailable"
-            folderStore.recordError(msg)
-            return RunOutcome.Failed(msg)
+            folderStore.recordError(BackupFolderError.FOLDER_UNAVAILABLE)
+            return RunOutcome.Failed(BackupFolderError.FOLDER_UNAVAILABLE)
         }
 
         folderStore.setRunning(true)
@@ -171,9 +177,8 @@ class DailyBackupRunner(
             val fileName = BackupNaming.fileName(now, zoneProvider())
             val written = gateway.writeFile(fileName, tempArchive.toFile())
             if (!written) {
-                val msg = "Could not write $fileName"
-                folderStore.recordError(msg)
-                return RunOutcome.Failed(msg)
+                folderStore.recordError(BackupFolderError.WRITE_FAILED)
+                return RunOutcome.Failed(BackupFolderError.WRITE_FAILED)
             }
 
             val allNames = (gateway.listFileNames() + fileName).distinct()
@@ -186,10 +191,9 @@ class DailyBackupRunner(
             }
             folderStore.recordSuccess(now)
             return RunOutcome.Written(fileName = fileName, prunedNames = pruned)
-        } catch (e: Exception) {
-            val msg = e.message ?: "Automatic backup failed"
-            folderStore.recordError(msg)
-            return RunOutcome.Failed(msg)
+        } catch (_: Exception) {
+            folderStore.recordError(BackupFolderError.EXPORT_FAILED)
+            return RunOutcome.Failed(BackupFolderError.EXPORT_FAILED)
         } finally {
             runCatching { Files.deleteIfExists(tempArchive) }
             folderStore.setRunning(false)
