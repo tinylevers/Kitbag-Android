@@ -65,8 +65,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
-import androidx.lifecycle.compose.LifecycleResumeEffect
-import dev.kosuke.kitbag.support.openNotificationSettings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -85,6 +83,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -95,6 +94,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.kosuke.kitbag.R
 import dev.kosuke.kitbag.core.CoreJson
 import dev.kosuke.kitbag.core.Course
@@ -105,8 +105,8 @@ import dev.kosuke.kitbag.core.DeadlineBucket
 import dev.kosuke.kitbag.core.DeadlineImport
 import dev.kosuke.kitbag.core.DeadlineKind
 import dev.kosuke.kitbag.core.FetchBlock
-import dev.kosuke.kitbag.core.ICalendar
 import dev.kosuke.kitbag.core.ICSWriter
+import dev.kosuke.kitbag.core.ICalendar
 import dev.kosuke.kitbag.core.InstantInterval
 import dev.kosuke.kitbag.core.LayoutWidth
 import dev.kosuke.kitbag.core.LocalDate
@@ -119,18 +119,16 @@ import dev.kosuke.kitbag.core.USUAL_REMINDER
 import dev.kosuke.kitbag.core.Weekday
 import dev.kosuke.kitbag.home.ModuleTopBar
 import dev.kosuke.kitbag.support.ShareHelper
-import dev.kosuke.kitbag.timetable.termName
+import dev.kosuke.kitbag.support.displayText
+import dev.kosuke.kitbag.support.openNotificationSettings
 import dev.kosuke.kitbag.theme.KitbagColors
 import dev.kosuke.kitbag.theme.LocalKitbagColors
 import dev.kosuke.kitbag.theme.SectionHeading
+import dev.kosuke.kitbag.theme.SegmentedControl
 import dev.kosuke.kitbag.theme.ThemedCard
 import dev.kosuke.kitbag.theme.strongColor
 import dev.kosuke.kitbag.timetable.TimetableStore
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
+import dev.kosuke.kitbag.timetable.termName
 import java.time.Duration
 import java.time.Instant
 import java.time.YearMonth
@@ -142,8 +140,11 @@ import java.time.format.TextStyle
 import java.time.temporal.WeekFields
 import java.util.Locale
 import java.util.UUID
-import dev.kosuke.kitbag.support.displayText
-import androidx.compose.ui.res.pluralStringResource
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 
 private val LocalDateSaver: Saver<LocalDate, String> = Saver(
     save = { it.text },
@@ -175,7 +176,6 @@ fun CalendarScreen(
     timetableStore: TimetableStore,
     notificationPreferencesStore: NotificationPreferencesStore,
     now: Instant,
-    onOpenReminders: () -> Unit,
     modifier: Modifier = Modifier,
     zone: ZoneId = ZoneId.systemDefault(),
     /** The day to open on, when not today. */
@@ -351,6 +351,30 @@ fun CalendarScreen(
         }
     }
 
+    // What is on the selected day, under the month or beside it.
+    val dayTerm = library.ordered.firstOrNull { !it.isGradesOnly && it.hasDates && it.contains(selectedDay) }
+        ?: activeTerm
+    val termEvents = buildList {
+        for (term in library.ordered) {
+            if (term.startDate == selectedDay) add(term.termName(context) to true)
+            if (term.endDate == selectedDay) add(term.termName(context) to false)
+        }
+    }
+    val agenda: @Composable () -> Unit = {
+        DayAgenda(
+            day = selectedDay,
+            termEvents = termEvents,
+            slots = dayTerm?.takeIf { it.contains(selectedDay) }?.slots(on = selectedDay).orEmpty(),
+            deadlines = book.on(selectedDay, zone),
+            subscribed = daySubscribedEvents,
+            coursesById = coursesById,
+            now = now,
+            zone = zone,
+            onToggleDone = { d -> deadlineStore.setDone(d.id, !d.isDone) },
+            onEditDeadline = { d -> editingDeadline = d to d.date },
+        )
+    }
+
     Box(modifier = modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
             ModuleTopBar(
@@ -424,38 +448,22 @@ fun CalendarScreen(
                                     showSubscriptionsDialog = true
                                 },
                             )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.calendar_reminders_menu)) },
-                                onClick = {
-                                    showMenu = false
-                                    onOpenReminders()
-                                },
-                            )
                         }
                     }
                 },
             )
 
-            // Segmented Month / Upcoming toggle
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                CalendarModeButton(
-                    label = stringResource(R.string.calendar_mode_month),
-                    selected = mode == CalendarMode.MONTH,
-                    onClick = { mode = CalendarMode.MONTH },
-                    modifier = Modifier.weight(1f),
-                )
-                CalendarModeButton(
-                    label = stringResource(R.string.calendar_mode_upcoming),
-                    selected = mode == CalendarMode.UPCOMING,
-                    onClick = { mode = CalendarMode.UPCOMING },
-                    modifier = Modifier.weight(1f),
-                )
-            }
+            SegmentedControl(
+                options = CalendarMode.entries,
+                selected = mode,
+                label = {
+                    stringResource(
+                        if (it == CalendarMode.MONTH) R.string.calendar_mode_month else R.string.calendar_mode_upcoming,
+                    )
+                },
+                onSelect = { mode = it },
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
 
             BoxWithConstraints(
                 modifier = Modifier
@@ -489,7 +497,7 @@ fun CalendarScreen(
                                     onDismiss = { deadlineStore.dismissNotices() },
                                 )
                             }
-                            MonthCalendarCard(
+                            MonthPage(
                                 grid = grid,
                                 today = today,
                                 selectedDay = selectedDay,
@@ -522,17 +530,7 @@ fun CalendarScreen(
                                 .verticalScroll(rememberScrollState()),
                             verticalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
-                            DayAgendaSection(
-                                selectedDay = selectedDay,
-                                library = library,
-                                activeTerm = activeTerm,
-                                book = book,
-                                coursesById = coursesById,
-                                subscribedEvents = daySubscribedEvents,
-                                zone = zone,
-                                onToggleDone = { d -> deadlineStore.setDone(d.id, !d.isDone) },
-                                onEditDeadline = { d -> editingDeadline = d to d.date },
-                            )
+                            agenda()
                             Spacer(modifier = Modifier.height(76.dp))
                         }
                     }
@@ -565,7 +563,7 @@ fun CalendarScreen(
 
                             when (mode) {
                                 CalendarMode.MONTH -> {
-                                    MonthCalendarCard(
+                                    MonthPage(
                                         grid = grid,
                                         today = today,
                                         selectedDay = selectedDay,
@@ -589,29 +587,20 @@ fun CalendarScreen(
                                         },
                                     )
 
-                                    DayAgendaSection(
-                                        selectedDay = selectedDay,
-                                        library = library,
-                                        activeTerm = activeTerm,
-                                        book = book,
-                                        coursesById = coursesById,
-                                        subscribedEvents = daySubscribedEvents,
-                                        zone = zone,
-                                        onToggleDone = { d -> deadlineStore.setDone(d.id, !d.isDone) },
-                                        onEditDeadline = { d -> editingDeadline = d to d.date },
-                                    )
+                                    agenda()
                                 }
 
                                 CalendarMode.UPCOMING -> {
-                                    UpcomingDeadlinesSection(
+                                    UpcomingList(
                                         book = book,
                                         coursesById = coursesById,
                                         now = now,
                                         zone = zone,
-                                        doneExpanded = doneExpanded,
-                                        onToggleDoneSection = { doneExpanded = !doneExpanded },
+                                        showsDone = doneExpanded,
+                                        onToggleShowsDone = { doneExpanded = !doneExpanded },
                                         onToggleDone = { d -> deadlineStore.setDone(d.id, !d.isDone) },
                                         onEditDeadline = { d -> editingDeadline = d to d.date },
+                                        onDelete = { d -> deadlineStore.remove(d.id) },
                                     )
                                 }
                             }
@@ -627,6 +616,7 @@ fun CalendarScreen(
             onClick = { editingDeadline = null to selectedDay },
             containerColor = colors.accent,
             contentColor = colors.onAccent,
+            shape = CircleShape,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(end = 20.dp, bottom = 20.dp),
@@ -710,34 +700,6 @@ fun CalendarScreen(
 }
 
 @Composable
-private fun CalendarModeButton(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = LocalKitbagColors.current
-    Surface(
-        onClick = onClick,
-        modifier = modifier
-            .sizeIn(minHeight = 42.dp)
-            .semantics { this.selected = selected },
-        shape = RoundedCornerShape(10.dp),
-        color = if (selected) colors.accent else colors.surfaceElevated,
-        contentColor = if (selected) colors.onAccent else colors.ink,
-    ) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-@Composable
 private fun NoticeCard(
     text: String,
     onDismiss: () -> Unit,
@@ -758,586 +720,6 @@ private fun NoticeCard(
             TextButton(onClick = onDismiss) {
                 Text(stringResource(R.string.action_dismiss))
             }
-        }
-    }
-}
-
-@Composable
-private fun MonthCalendarCard(
-    grid: MonthGrid,
-    today: LocalDate,
-    selectedDay: LocalDate,
-    firstWeekday: Weekday,
-    book: DeadlineBook,
-    subscriptionCounts: Map<LocalDate, Int>,
-    zone: ZoneId,
-    onPrevMonth: () -> Unit,
-    onNextMonth: () -> Unit,
-    onSelectDay: (LocalDate) -> Unit,
-) {
-    val colors = LocalKitbagColors.current
-    val locale = Locale.getDefault()
-    val monthPattern = stringResource(R.string.calendar_month_year_pattern)
-    val monthHeading = remember(grid.month, locale, monthPattern) {
-        val ym = YearMonth.of(grid.month.year, grid.month.month)
-        ym.format(DateTimeFormatter.ofPattern(monthPattern, locale))
-    }
-    val columns = remember(firstWeekday) { MonthGrid.columnOrder(firstWeekday) }
-
-    ThemedCard(contentPadding = PaddingValues(12.dp)) {
-        // Month header
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            IconButton(onClick = onPrevMonth) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                    contentDescription = stringResource(R.string.calendar_prev_month),
-                    tint = colors.ink,
-                )
-            }
-            Text(
-                text = monthHeading,
-                style = MaterialTheme.typography.titleMedium,
-                color = colors.ink,
-            )
-            IconButton(onClick = onNextMonth) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                    contentDescription = stringResource(R.string.calendar_next_month),
-                    tint = colors.ink,
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        // Weekday column headers
-        Row(modifier = Modifier.fillMaxWidth()) {
-            for (wd in columns) {
-                val label = wd.toJavaDayOfWeek().getDisplayName(TextStyle.NARROW, locale)
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.inkMuted,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        // Weeks grid
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            for (week in grid.weeks) {
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    for (day in week) {
-                        val inMonth = grid.contains(day)
-                        val isSelected = day == selectedDay
-                        val isToday = day == today
-                        val openKinds = book.openKinds(day)
-                        val hasDone = book.on(day, zone).any { it.isDone }
-                        val hasExternal = (subscriptionCounts[day] ?: 0) > 0
-
-                        val dayCd = day.displayText()
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .sizeIn(minHeight = 44.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(
-                                    when {
-                                        isSelected -> colors.accent
-                                        isToday -> colors.accentSoft
-                                        else -> Color.Transparent
-                                    },
-                                )
-                                .clickable { onSelectDay(day) }
-                                .semantics {
-                                    contentDescription = dayCd
-                                    this.selected = isSelected
-                                }
-                                .padding(vertical = 4.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(3.dp),
-                            ) {
-                                Text(
-                                    text = day.day.toString(),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Normal,
-                                    color = when {
-                                        isSelected -> colors.onAccent
-                                        isToday -> colors.accent
-                                        inMonth -> colors.ink
-                                        else -> colors.inkMuted.copy(alpha = 0.45f)
-                                    },
-                                )
-
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(3.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.height(7.dp),
-                                ) {
-                                    for (kind in openKinds.distinct().take(3)) {
-                                        val dotColor = if (isSelected) {
-                                            colors.onAccent
-                                        } else {
-                                            kind.indicatorColor(colors)
-                                        }
-                                        Box(
-                                            modifier = Modifier
-                                                .size(5.dp)
-                                                .clip(CircleShape)
-                                                .background(dotColor),
-                                        )
-                                    }
-                                    if (openKinds.isEmpty() && hasDone) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(5.dp)
-                                                .clip(CircleShape)
-                                                .background(
-                                                    if (isSelected) {
-                                                        colors.onAccent.copy(alpha = 0.7f)
-                                                    } else {
-                                                        colors.inkMuted.copy(alpha = 0.65f)
-                                                    },
-                                                ),
-                                        )
-                                    }
-                                    if (hasExternal) {
-                                        val ringColor = if (isSelected) colors.onAccent else colors.accent
-                                        Canvas(modifier = Modifier.size(6.dp)) {
-                                            drawCircle(
-                                                color = ringColor,
-                                                style = Stroke(width = 1.4.dp.toPx()),
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DayAgendaSection(
-    selectedDay: LocalDate,
-    library: TimetableLibrary,
-    activeTerm: Timetable?,
-    book: DeadlineBook,
-    coursesById: Map<UUID, Course>,
-    subscribedEvents: List<SubscribedOccurrence>,
-    zone: ZoneId,
-    onToggleDone: (Deadline) -> Unit,
-    onEditDeadline: (Deadline) -> Unit,
-) {
-    val colors = LocalKitbagColors.current
-    val locale = Locale.getDefault()
-    val dayTitle = remember(selectedDay, locale) {
-        selectedDay.toJavaLocalDate().format(
-            DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale),
-        )
-    }
-
-    val termMarkers = remember(library, selectedDay) {
-        buildList {
-            for (term in library.ordered) {
-                val title = term.title.ifBlank { "" }
-                if (title.isBlank()) continue
-                if (term.startDate == selectedDay) add(title to true)
-                if (term.endDate == selectedDay) add(title to false)
-            }
-        }
-    }
-
-    val dayTerm = remember(library, activeTerm, selectedDay) {
-        library.ordered.firstOrNull { !it.isGradesOnly && it.hasDates && it.contains(selectedDay) }
-            ?: activeTerm
-    }
-    val daySlots = remember(dayTerm, selectedDay) {
-        dayTerm?.slots(on = selectedDay).orEmpty()
-    }
-    val dayDeadlines = remember(book, selectedDay, zone) {
-        book.on(selectedDay, zone)
-    }
-
-    SectionHeading(title = dayTitle)
-
-    if (termMarkers.isEmpty() && daySlots.isEmpty() && dayDeadlines.isEmpty() && subscribedEvents.isEmpty()) {
-        ThemedCard {
-            Text(
-                text = stringResource(R.string.calendar_nothing_on_day),
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.inkSecondary,
-            )
-        }
-        return
-    }
-
-    if (termMarkers.isNotEmpty()) {
-        ThemedCard {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                for ((title, isStart) in termMarkers) {
-                    Text(
-                        text = stringResource(
-                            if (isStart) R.string.calendar_term_begins_fmt else R.string.calendar_term_ends_fmt,
-                            title,
-                        ),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = colors.accent,
-                    )
-                }
-            }
-        }
-    }
-
-    if (dayDeadlines.isNotEmpty()) {
-        ThemedCard {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                dayDeadlines.forEachIndexed { idx, deadline ->
-                    DeadlineRow(
-                        deadline = deadline,
-                        course = deadline.courseID?.let { coursesById[it] },
-                        showDate = false,
-                        onToggleDone = { onToggleDone(deadline) },
-                        onClick = { onEditDeadline(deadline) },
-                    )
-                    if (idx < dayDeadlines.lastIndex) {
-                        HorizontalDivider(thickness = 1.dp, color = colors.rule)
-                    }
-                }
-            }
-        }
-    }
-
-    if (daySlots.isNotEmpty()) {
-        ThemedCard {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                daySlots.forEachIndexed { idx, slot ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(10.dp)
-                                .clip(CircleShape)
-                                .background(slot.course.color.strongColor()),
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = "${slot.meeting.start.text}–${slot.meeting.end.text}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colors.inkSecondary,
-                            modifier = Modifier.width(88.dp),
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = slot.course.code.ifBlank { slot.course.title },
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Medium,
-                                color = colors.ink,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            val meta = listOfNotNull(
-                                slot.meeting.label.takeIf { it.isNotBlank() },
-                                slot.meeting.location.takeIf { it.isNotBlank() },
-                            ).joinToString(" · ")
-                            if (meta.isNotBlank()) {
-                                Text(
-                                    text = meta,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.inkSecondary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                    }
-                    if (idx < daySlots.lastIndex) {
-                        HorizontalDivider(thickness = 1.dp, color = colors.rule)
-                    }
-                }
-            }
-        }
-    }
-
-    if (subscribedEvents.isNotEmpty()) {
-        ThemedCard {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                subscribedEvents.forEachIndexed { idx, occ ->
-                    SubscribedOccurrenceRow(occ = occ, zone = zone)
-                    if (idx < subscribedEvents.lastIndex) {
-                        HorizontalDivider(thickness = 1.dp, color = colors.rule)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SubscribedOccurrenceRow(
-    occ: SubscribedOccurrence,
-    zone: ZoneId,
-) {
-    val colors = LocalKitbagColors.current
-    val timeLabel = if (occ.event.isAllDay) {
-        stringResource(R.string.calendar_all_day)
-    } else {
-        val startZdt = occ.start.atZone(zone)
-        val startStr = TimeOfDay.of(startZdt.hour, startZdt.minute).text
-        val endZdt = occ.end?.atZone(zone)
-        if (endZdt != null && endZdt.toLocalDate() == startZdt.toLocalDate()) {
-            "$startStr–${TimeOfDay.of(endZdt.hour, endZdt.minute).text}"
-        } else {
-            startStr
-        }
-    }
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Canvas(modifier = Modifier.size(10.dp)) {
-            drawCircle(
-                color = colors.accent,
-                style = Stroke(width = 1.8.dp.toPx()),
-            )
-        }
-        Spacer(modifier = Modifier.width(10.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = occ.event.title.ifBlank { occ.subscriptionName },
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.ink,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            val meta = listOfNotNull(
-                occ.subscriptionName,
-                timeLabel,
-                occ.event.location.takeIf { it.isNotBlank() },
-            ).joinToString(" · ")
-            Text(
-                text = meta,
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.inkSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-@Composable
-private fun UpcomingDeadlinesSection(
-    book: DeadlineBook,
-    coursesById: Map<UUID, Course>,
-    now: Instant,
-    zone: ZoneId,
-    doneExpanded: Boolean,
-    onToggleDoneSection: () -> Unit,
-    onToggleDone: (Deadline) -> Unit,
-    onEditDeadline: (Deadline) -> Unit,
-) {
-    val colors = LocalKitbagColors.current
-    val groups = remember(book, now, zone) { book.grouped(now, zone) }
-    val doneItems = remember(book, zone) { book.done(zone) }
-
-    if (groups.isEmpty() && doneItems.isEmpty()) {
-        ThemedCard {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.calendar_no_deadlines),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = colors.ink,
-                )
-                Text(
-                    text = stringResource(R.string.calendar_no_deadlines_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.inkSecondary,
-                    textAlign = TextAlign.Center,
-                )
-            }
-        }
-        return
-    }
-
-    for (group in groups) {
-        val bucketTitle = when (group.bucket) {
-            DeadlineBucket.OVERDUE -> stringResource(R.string.calendar_bucket_overdue)
-            DeadlineBucket.TODAY -> stringResource(R.string.calendar_bucket_today)
-            DeadlineBucket.TOMORROW -> stringResource(R.string.calendar_bucket_tomorrow)
-            DeadlineBucket.THIS_WEEK -> stringResource(R.string.calendar_bucket_this_week)
-            DeadlineBucket.LATER -> stringResource(R.string.calendar_bucket_later)
-        }
-        SectionHeading(title = bucketTitle)
-        ThemedCard {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                group.deadlines.forEachIndexed { idx, deadline ->
-                    DeadlineRow(
-                        deadline = deadline,
-                        course = deadline.courseID?.let { coursesById[it] },
-                        showDate = true,
-                        isOverdue = group.bucket == DeadlineBucket.OVERDUE,
-                        onToggleDone = { onToggleDone(deadline) },
-                        onClick = { onEditDeadline(deadline) },
-                    )
-                    if (idx < group.deadlines.lastIndex) {
-                        HorizontalDivider(thickness = 1.dp, color = colors.rule)
-                    }
-                }
-            }
-        }
-    }
-
-    if (doneItems.isNotEmpty()) {
-        ThemedCard {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onToggleDoneSection)
-                    .padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = "${stringResource(R.string.calendar_done_section)} (${doneItems.size})",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = colors.inkSecondary,
-                )
-                Icon(
-                    imageVector = if (doneExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                    contentDescription = null,
-                    tint = colors.inkSecondary,
-                )
-            }
-            if (doneExpanded) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    doneItems.forEachIndexed { idx, deadline ->
-                        DeadlineRow(
-                            deadline = deadline,
-                            course = deadline.courseID?.let { coursesById[it] },
-                            showDate = true,
-                            onToggleDone = { onToggleDone(deadline) },
-                            onClick = { onEditDeadline(deadline) },
-                        )
-                        if (idx < doneItems.lastIndex) {
-                            HorizontalDivider(thickness = 1.dp, color = colors.rule)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DeadlineRow(
-    deadline: Deadline,
-    course: Course?,
-    showDate: Boolean,
-    isOverdue: Boolean = false,
-    onToggleDone: () -> Unit,
-    onClick: () -> Unit,
-) {
-    val colors = LocalKitbagColors.current
-    val kindColor = deadline.kind.indicatorColor(colors)
-    val doneCd = stringResource(
-        if (deadline.isDone) R.string.calendar_mark_not_done else R.string.calendar_mark_done,
-    )
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .alpha(if (deadline.isDone) 0.6f else 1f)
-            .clickable(onClick = onClick)
-            .padding(vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(
-            onClick = onToggleDone,
-            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
-        ) {
-            Icon(
-                imageVector = if (deadline.isDone) {
-                    Icons.Rounded.CheckCircle
-                } else {
-                    Icons.Rounded.RadioButtonUnchecked
-                },
-                contentDescription = doneCd,
-                tint = if (deadline.isDone) colors.success else kindColor,
-                modifier = Modifier.size(22.dp),
-            )
-        }
-        Spacer(modifier = Modifier.width(6.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text(
-                    text = deadline.title,
-                    style = MaterialTheme.typography.bodyLarge.copy(
-                        textDecoration = if (deadline.isDone) TextDecoration.LineThrough else TextDecoration.None,
-                    ),
-                    color = colors.ink,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                if (deadline.alerts.isEmpty() && !deadline.isDone) {
-                    Icon(
-                        imageVector = Icons.Rounded.NotificationsOff,
-                        contentDescription = null,
-                        tint = colors.inkMuted,
-                        modifier = Modifier.size(14.dp),
-                    )
-                }
-            }
-            val timePart = deadline.time?.text ?: stringResource(R.string.calendar_due_any_time)
-            val whenPart = if (showDate) "${deadline.date.displayText()} · $timePart" else timePart
-            val courseLabel = course?.code?.takeIf { it.isNotBlank() }
-            val meta = listOfNotNull(
-                deadlineKindLabel(deadline.kind),
-                courseLabel,
-                whenPart,
-            ).joinToString(" · ")
-            Text(
-                text = meta,
-                style = MaterialTheme.typography.bodySmall,
-                color = if (isOverdue && !deadline.isDone) colors.danger else colors.inkSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        if (course != null) {
-            Spacer(modifier = Modifier.width(6.dp))
-            Box(
-                modifier = Modifier
-                    .size(10.dp)
-                    .clip(CircleShape)
-                    .background(course.color.strongColor()),
-            )
         }
     }
 }

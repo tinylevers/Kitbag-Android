@@ -40,7 +40,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
@@ -79,6 +78,7 @@ import dev.kosuke.kitbag.theme.TodayLayout
 import dev.kosuke.kitbag.theme.blockColor
 import dev.kosuke.kitbag.theme.stickyNoteColor
 import dev.kosuke.kitbag.theme.strongColor
+import dev.kosuke.kitbag.timetable.ClassLine
 import dev.kosuke.kitbag.weather.UnitPreference
 import dev.kosuke.kitbag.weather.WeatherFormat
 import dev.kosuke.kitbag.weather.cardTint
@@ -1052,49 +1052,8 @@ private fun ProgressBar(fraction: Float, color: Color) {
 /** Today's classes, one line each, the ones that are over dimmed. */
 @Composable
 private fun ClassLines(context: TodayContext, spacing: Dp) {
-    val colors = LocalKitbagColors.current
-    val device = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
-        for (slot in context.model.slots) {
-            val over = context.model.isOver(slot)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(12.dp)
-                        .alpha(if (over) 0.4f else 1f)
-                        .clip(CircleShape)
-                        .background(slot.course.color.strongColor()),
-                )
-                Text(
-                    text = slot.meeting.start.displayText(device) + "\n" + slot.meeting.end.displayText(device),
-                    fontSize = footnote,
-                    lineHeight = 16.sp,
-                    color = colors.inkSecondary,
-                    modifier = Modifier.widthIn(min = 64.dp),
-                )
-                Text(
-                    text = slot.course.code.ifBlank { slot.course.title },
-                    fontSize = subheadline,
-                    fontWeight = FontWeight.Medium,
-                    color = if (over) colors.inkSecondary else colors.ink,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    text = slot.meeting.location,
-                    fontSize = footnote,
-                    color = colors.inkSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.widthIn(max = 120.dp),
-                )
-            }
-        }
+        for (slot in context.model.slots) ClassLine(slot, isOver = context.model.isOver(slot))
     }
 }
 

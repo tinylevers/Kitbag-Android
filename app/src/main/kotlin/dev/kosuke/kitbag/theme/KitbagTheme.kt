@@ -387,7 +387,8 @@ fun SectionHeading(
 ) {
     val colors = LocalKitbagColors.current
     Row(
-        modifier = modifier.fillMaxWidth(),
+        // Only a heading with a button takes the whole width, so that one without can have something right after it.
+        modifier = if (action != null) modifier.fillMaxWidth() else modifier,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {

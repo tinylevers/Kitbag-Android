@@ -263,6 +263,7 @@
     <string name="calendar_add_deadline">締切を追加</string>
     <string name="calendar_no_deadlines">締切はありません</string>
     <string name="calendar_no_deadlines_hint">右下の＋ボタンから試験や課題を追加できます．</string>
+    <string name="calendar_day_deadlines_fmt">締め切り: %1$d</string>
     <string name="calendar_nothing_on_day">この日の予定はありません．</string>
     <string name="calendar_term_begins_fmt">%1$s 開始</string>
     <string name="calendar_term_ends_fmt">%1$s 終了</string>

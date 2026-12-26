@@ -303,7 +303,6 @@ fun ModuleScreen(
 ) {
     val colors = LocalKitbagColors.current
     var settingsSubRoute by rememberSaveable(route.moduleId.name) { mutableStateOf(SettingsSubRoute.MAIN) }
-    var calendarShowingReminders by rememberSaveable(route.moduleId.name) { mutableStateOf(false) }
     var handledBackupToken by rememberSaveable { mutableIntStateOf(0) }
     val settingsScrollState = rememberScrollState()
 
@@ -314,15 +313,8 @@ fun ModuleScreen(
         }
     }
 
-    BackHandler(
-        enabled = (route == ModuleRoute.Settings && settingsSubRoute != SettingsSubRoute.MAIN) ||
-            (route is ModuleRoute.Calendar && calendarShowingReminders),
-    ) {
-        if (route == ModuleRoute.Settings) {
-            settingsSubRoute = SettingsSubRoute.MAIN
-        } else if (route is ModuleRoute.Calendar) {
-            calendarShowingReminders = false
-        }
+    BackHandler(enabled = route == ModuleRoute.Settings && settingsSubRoute != SettingsSubRoute.MAIN) {
+        settingsSubRoute = SettingsSubRoute.MAIN
     }
 
     val moduleContent: @Composable () -> Unit = {
@@ -356,55 +348,16 @@ fun ModuleScreen(
                 }
 
                 is ModuleRoute.Calendar -> {
-                    AnimatedContent(
-                        targetState = calendarShowingReminders,
-                        modifier = Modifier.fillMaxSize(),
-                        transitionSpec = {
-                            val forward = targetState && !initialState
-                            val enter = slideInHorizontally(
-                                animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
-                                initialOffsetX = { w -> if (forward) (w * 0.08f).toInt() else -(w * 0.06f).toInt() },
-                            ) + fadeIn(tween(durationMillis = 180, easing = FastOutSlowInEasing))
-                            val exit = slideOutHorizontally(
-                                animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
-                                targetOffsetX = { w -> if (forward) -(w * 0.06f).toInt() else (w * 0.08f).toInt() },
-                            ) + fadeOut(tween(durationMillis = 140, easing = FastOutSlowInEasing))
-                            enter.togetherWith(exit)
-                        },
-                        label = "calendar_sub_navigation",
-                    ) { showingReminders ->
-                        if (showingReminders &&
-                            notificationPreferencesStore != null &&
-                            reminderScheduler != null
-                        ) {
-                            RemindersSettingsScreen(
-                                preferencesStore = notificationPreferencesStore,
-                                scheduler = reminderScheduler,
-                                timetableStore = timetableStore,
-                                onSyncReminders = onSyncReminders,
-                                onBack = { calendarShowingReminders = false },
-                            )
-                        } else if (deadlineStore != null &&
-                            subscriptionStore != null &&
-                            notificationPreferencesStore != null
-                        ) {
-                            CalendarScreen(
-                                deadlineStore = deadlineStore,
-                                subscriptionStore = subscriptionStore,
-                                timetableStore = timetableStore,
-                                notificationPreferencesStore = notificationPreferencesStore,
-                                now = now,
-                                onOpenReminders = {
-                                    if (reminderScheduler != null) {
-                                        calendarShowingReminders = true
-                                    }
-                                },
-                                zone = ZoneId.systemDefault(),
-                                initialDay = route.day,
-                            )
-                        } else {
-                            Box(modifier = Modifier.fillMaxSize())
-                        }
+                    if (deadlineStore != null && subscriptionStore != null && notificationPreferencesStore != null) {
+                        CalendarScreen(
+                            deadlineStore = deadlineStore,
+                            subscriptionStore = subscriptionStore,
+                            timetableStore = timetableStore,
+                            notificationPreferencesStore = notificationPreferencesStore,
+                            now = now,
+                            zone = ZoneId.systemDefault(),
+                            initialDay = route.day,
+                        )
                     }
                 }
 

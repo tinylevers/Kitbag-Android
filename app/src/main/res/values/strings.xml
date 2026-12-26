@@ -263,6 +263,7 @@
     <string name="calendar_add_deadline">Add a deadline</string>
     <string name="calendar_no_deadlines">No deadlines</string>
     <string name="calendar_no_deadlines_hint">Add an exam or an assignment with the + button.</string>
+    <string name="calendar_day_deadlines_fmt">Deadlines: %1$d</string>
     <string name="calendar_nothing_on_day">Nothing on this day.</string>
     <string name="calendar_term_begins_fmt">%1$s begins</string>
     <string name="calendar_term_ends_fmt">%1$s ends</string>
@@ -273,7 +274,7 @@
     <string name="calendar_bucket_overdue">Overdue</string>
     <string name="calendar_bucket_today">Today</string>
     <string name="calendar_bucket_tomorrow">Tomorrow</string>
-    <string name="calendar_bucket_this_week">Coming up</string>
+    <string name="calendar_bucket_this_week">Next 7 days</string>
     <string name="calendar_bucket_later">Later</string>
     <string name="calendar_done_section">Done</string>
     <string name="calendar_unreadable_notice">The saved deadlines could not be read. They were kept as a separate file and a new list was started.</string>
