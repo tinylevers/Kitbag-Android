@@ -1,6 +1,6 @@
 # Kitbag Android Port Specification
 
-- **Canonical iOS Reference**: `../../iOS/Kitbag/` (label `K-0057`)
+- **Canonical iOS Reference**: [tinylevers/Kitbag](https://github.com/tinylevers/Kitbag)
 - **iOS Baseline**: **`v0.8.5`** (commit `1466144`, branch `main`, 2026-11-22, `CURRENT_PROJECT_VERSION: 20`)
 
 ## Milestones
@@ -12,7 +12,7 @@
 - Verify `./gradlew :core:test :app:assembleDebug :app:lintDebug` PASS and update `THIRD_PARTY.md`.
 
 ### K1-1: `:core` Part 1 — Timetable, Grades, GradeReport & Layout
-Port from `../../iOS/Kitbag/Sources/KitbagCore/`:
+Port from [`Sources/KitbagCore/`](https://github.com/tinylevers/Kitbag/tree/main/Sources/KitbagCore):
 - `Weekday.kt`, `TimeOfDay.kt`, `LocalDate.kt`, `MonthGrid.kt`
 - `Course.kt`, `Timetable.kt`, `TimetableLibrary.kt`
 - `Grades.kt` (`GradeScale` + `legacyIDs` migration, `GPAMode`, `GPA.cumulative`, `GPA.earnedCredits`, what-if & target calculations)
@@ -22,7 +22,7 @@ Port from `../../iOS/Kitbag/Sources/KitbagCore/`:
 - **Acceptance Gate**: Ported unit suites (`TimetableTests`, `TermTests`, `GPAOptionsTests`, `GradeScaleMigrationTests`, `GradeReportTests`, `HomeLayoutTests`, `LayoutWidthTests`, `ColumnPlacementTests`, `LanguageTests`, `AuthorAppTests`) pass 100%.
 
 ### K1-2: `:core` Part 2 — Calendar/ICS, Deadlines, Notes/Markdown, Weather, DataUse & Backup
-Port from `../../iOS/Kitbag/Sources/KitbagCore/`:
+Port from [`Sources/KitbagCore/`](https://github.com/tinylevers/Kitbag/tree/main/Sources/KitbagCore):
 - `Deadline.kt`, `DeadlineAlert.kt`, `NotificationPlan.kt` (`NotificationPreferences`, `NotificationPlanner` — quiet hours, follow-ups, class reminders)
 - `CalendarEvent.kt` (recurrence), `ICalendar.kt` (RFC 5545 unfolding, TZ, VTODO, RRULE), `ICSWriter.kt`, `DeadlineImport.kt`
 - `Note.kt`, `Markdown.kt` (`MarkdownBlock`, `MarkdownEditing` on UTF-16 offsets)
