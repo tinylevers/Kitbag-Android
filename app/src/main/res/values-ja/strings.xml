@@ -625,4 +625,12 @@
     <string name="gpa_import_term_first_fmt">%1$d年度 前期</string>
     <string name="gpa_import_term_second_fmt">%1$d年度 後期</string>
     <string name="weather_duration_fmt">%1$d時間%2$d分</string>
+    <string name="about_licence_texts_heading">ライセンス本文</string>
+    <string name="licence_apache">Apache License 2.0</string>
+    <string name="licence_bouncy_castle">Bouncy Castle（MIT）</string>
+    <string name="licence_protobuf">Protocol Buffers（BSD-3-Clause）</string>
+    <string name="licence_pdfbox">PDFBox と Adobe のデータ</string>
+    <string name="licence_liberation">Liberation Sans フォント（OFL 1.1）</string>
+    <string name="licence_unicode">Unicode データファイル</string>
+    <string name="licence_mpl">Public Suffix List（MPL 2.0）</string>
 </resources>

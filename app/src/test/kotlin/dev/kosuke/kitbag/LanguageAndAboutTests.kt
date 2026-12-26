@@ -3,12 +3,14 @@ package dev.kosuke.kitbag
 import dev.kosuke.kitbag.core.LanguageChoice
 import dev.kosuke.kitbag.settings.AboutLinks
 import dev.kosuke.kitbag.settings.LanguageStore
+import dev.kosuke.kitbag.settings.LicenceTexts
 import dev.kosuke.kitbag.settings.ThirdPartyLicenses
 import dev.kosuke.kitbag.support.InMemoryKeyValueStore
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.io.File
 
 class LanguageAndAboutTests {
 
@@ -56,10 +58,22 @@ class LanguageAndAboutTests {
         assertTrue(artifacts.any { it.contains("bcutil") })
         assertTrue(artifacts.any { it.contains("work-runtime-ktx") })
         assertTrue(artifacts.any { it.contains("documentfile") })
-        assertTrue(artifacts.any { it.contains("compose-bom") })
+        assertTrue(artifacts.any { it.startsWith("androidx.compose.") })
         assertFalse(artifacts.any { it.contains("play-services", ignoreCase = true) })
         assertFalse(artifacts.any { it.contains("firebase", ignoreCase = true) })
         assertTrue(libs.all { it.name.isNotBlank() && it.version.isNotBlank() && it.license.isNotBlank() })
+    }
+
+    @Test
+    fun everyLicenceTextShownInAboutIsBundled() {
+        for (entry in LicenceTexts.all) {
+            val file = File("src/main/assets", entry.asset)
+            assertTrue(file.isFile && file.length() > 0, entry.asset)
+        }
+        val apache = File("src/main/assets/licenses/apache-2.0.txt").readText()
+        assertTrue(apache.contains("TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION"))
+        val bouncyCastle = File("src/main/assets/licenses/bouncy-castle.txt").readText()
+        assertTrue(bouncyCastle.contains("The Legion of the Bouncy Castle"))
     }
 
     @Test
