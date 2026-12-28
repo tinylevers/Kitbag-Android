@@ -1,6 +1,7 @@
 package dev.kosuke.kitbag.home
 
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -209,24 +210,8 @@ fun AuthorAppsRow(
 ) {
     val context = LocalContext.current
     val colors = LocalKitbagColors.current
-    val pm = context.packageManager
-
-    val items = remember(pm) {
-        AuthorApp.all.mapNotNull { app ->
-            val launchIntent = try {
-                app.validPackageName?.let { pm?.getLaunchIntentForPackage(it) }
-            } catch (_: Exception) {
-                null
-            }
-            val action = app.action(installed = launchIntent != null)
-            if (action is AuthorApp.Action.Nothing) {
-                null
-            } else {
-                Triple(app, launchIntent, action)
-            }
-        }
-    }
-    if (items.isEmpty()) return
+    val apps = AuthorApp.live()
+    if (apps.isEmpty()) return
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -234,26 +219,12 @@ fun AuthorAppsRow(
     ) {
         HorizontalDivider(thickness = 1.dp, color = colors.rule)
         Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            for ((app, launchIntent, action) in items) {
+            for (app in apps) {
                 Column(
                     modifier = Modifier
                         .widthIn(min = 64.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .clickable {
-                            val intent = when (action) {
-                                is AuthorApp.Action.Open -> launchIntent
-                                is AuthorApp.Action.Store ->
-                                    Intent(Intent.ACTION_VIEW, android.net.Uri.parse(action.url))
-                                AuthorApp.Action.Nothing -> null
-                            }
-                            if (intent != null) {
-                                try {
-                                    context.startActivity(intent)
-                                } catch (_: ActivityNotFoundException) {
-                                    // The app went away, or nothing can open the address.
-                                }
-                            }
-                        },
+                        .clickable { openAuthorApp(context, app) },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
@@ -277,5 +248,20 @@ fun AuthorAppsRow(
                 Spacer(modifier = Modifier.width(0.dp))
             }
         }
+    }
+}
+
+/** Opens the app, or the page its APK is downloaded from. Asked at the tap, so that a fresh install is seen. */
+private fun openAuthorApp(context: Context, app: AuthorApp) {
+    val launch = app.validPackageName?.let { context.packageManager.getLaunchIntentForPackage(it) }
+    val intent = when (val action = app.action(installed = launch != null)) {
+        is AuthorApp.Action.Open -> launch
+        is AuthorApp.Action.Download -> Intent(Intent.ACTION_VIEW, android.net.Uri.parse(action.url))
+        AuthorApp.Action.Nothing -> null
+    } ?: return
+    try {
+        context.startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
+        // The app went away, or nothing can open the address.
     }
 }

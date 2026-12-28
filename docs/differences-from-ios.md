@@ -16,8 +16,8 @@ The Android app follows the features, screens and file formats of
   "Snooze 10 minutes" action is left out.
 - **Signing expiry.** The iOS notice and reminder about an expiring signature have no Android counterpart.
 - **Widgets.** Timetable and Deadlines are Home Screen widgets. There are no Lock Screen widgets.
-- **Your other apps.** Routeline and Mantissa are shown only when they are installed, because there is no store page to
-  open.
+- **Your other apps.** Tapping Routeline or Mantissa opens the app when it is installed, and otherwise the releases page
+  of its Android version, where the iOS app opens the App Store.
 - **Navigation.** The system Back gesture closes editors and goes back a screen. Screen titles are at the left of the top
   bar, with their menus at the right.
 
