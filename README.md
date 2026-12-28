@@ -2,9 +2,23 @@
 
 An Android app (Kotlin + Jetpack Compose) that gathers a student's everyday tools behind a Today screen: Timetable (with A4 PDF export), GPA & custom grading scales, Calendar & Deadlines (with `.ics` import/export, calendar subscriptions, and actionable reminders), live-formatted Markdown Notes (with photos and files), Open-Meteo Weather, `.kitbag` backups, Home Screen Widgets, and quick-launch links to the author's other apps (`Routeline`, `Mantissa`).
 
-> **Status: In development.** Porting from the canonical iOS app ([`tinylevers/Kitbag`](https://github.com/tinylevers/Kitbag)).
+> **Status: early releases.** Ported from the iOS app ([`tinylevers/Kitbag`](https://github.com/tinylevers/Kitbag)).
+> Checked on an Android emulator only, not yet on a physical phone.
 >
 > **iOS Baseline:** `v0.8.5` (commit `1466144`, `main`, 2026-11-22, `CURRENT_PROJECT_VERSION: 20`).
+
+## Install
+
+Kitbag runs on Android 8.0 or newer. It is not on an app store; install the APK from GitHub.
+
+1. Download the `.apk` file from the [latest release](https://github.com/tinylevers/Kitbag-Android/releases/latest).
+2. To check the download, compare its SHA-256 with the one in the release notes: `shasum -a 256 <file>` on macOS,
+   `sha256sum <file>` on Linux.
+3. Open the file on the phone. The first time, Android asks you to let the app that opened it (the browser or the file
+   manager) install unknown apps. Allow it, then install.
+
+To update, install the newer APK over the old one; your data stays. Uninstalling deletes it, so make a backup
+(Settings > Backup) before you do.
 
 ## Privacy
 

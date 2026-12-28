@@ -5,7 +5,7 @@ Kitbag has no account, no analytics, no advertising, and no server of its own. N
 ## What stays on your device
 
 - **Timetable, deadlines, notes (with attached photos and files), grades, grading systems, and settings** (language, theme, style, tool layout, reminder choices, weather place, units): stored only in app-private storage.
-- **Installed companion apps**: Kitbag queries Android locally (`<queries>` limited strictly to `dev.kosuke.routeline` and `dev.kosuke.mantissa`) to decide whether tapping an app tile opens that app directly. Nothing leaves the device.
+- **Installed companion apps**: Kitbag queries Android locally (`<queries>` limited strictly to `dev.kosuke.routeline` and `dev.kosuke.mantissa`) to decide whether tapping an app tile opens that app directly. Nothing leaves the device. When the app is not installed, the tap opens its releases page on github.com in your browser.
 - **Location**: Kitbag never requests location permission (`ACCESS_FINE_LOCATION` / `ACCESS_COARSE_LOCATION` are not declared). Weather uses only a place you choose by name.
 - **Subscribed calendar addresses**: encrypted locally using Android Keystore (never written in plaintext or included in `.kitbag` backups).
 - **Notifications**: scheduled locally on-device; no push notification server is used.
@@ -26,6 +26,8 @@ Kitbag has no account, no analytics, no advertising, and no server of its own. N
 - **Location**: none.
 - **Notifications** (`POST_NOTIFICATIONS`, optional): requested when there is a first deadline or class reminder to deliver, or when you turn reminders on.
 - **Alarms** (`USE_EXACT_ALARM`; `SCHEDULE_EXACT_ALARM` on Android 12): so reminders arrive at the chosen time and the timetable widget changes when a class starts or ends.
+- **Network** (`INTERNET`, `ACCESS_NETWORK_STATE`): the requests listed above, and telling Wi-Fi from mobile data for the data-use settings.
+- **Start after a restart** (`RECEIVE_BOOT_COMPLETED`): to set reminders again.
 - **Photos / Files**: accessed solely via Android's system Photo Picker and Storage Access Framework (only the items you explicitly select).
 
 ## Questions
