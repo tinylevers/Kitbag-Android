@@ -298,6 +298,28 @@ fun BackupScreen(
         }
     }
 
+    // Written through this screen's store, so that the date under the folder changes with it. The scheduled job has a
+    // store of its own, whose result this screen would only see after it is opened again.
+    suspend fun backUpNow(force: Boolean) {
+        isBusy = true
+        val outcome = withContext(Dispatchers.IO) {
+            val runner = DailyBackupRunner(
+                backupManager = backupManager,
+                folderStore = folderStore,
+                gatewayProvider = { uriStr -> SafBackupFolderGateway.fromUriString(context, uriStr) },
+            )
+            runner.runIfDue(force = force)
+        }
+        isBusy = false
+        statusBanner = when (outcome) {
+            is RunOutcome.Written -> BackupStatusBanner.AutoSuccess(outcome.fileName)
+            is RunOutcome.Failed -> BackupStatusBanner.AutoFailed
+            RunOutcome.NotConfigured,
+            RunOutcome.NotDue,
+            -> null
+        }
+    }
+
     val folderPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree(),
     ) { uri ->
@@ -312,6 +334,7 @@ fun BackupScreen(
             when (outcome) {
                 is FolderSelectionOutcome.Ready -> {
                     folderStore.setFolder(outcome.uriString, outcome.displayName)
+                    backUpNow(force = false)
                     BackupWorkScheduler.scheduleDaily(context)
                 }
                 FolderSelectionOutcome.DeniedOrUnwritable -> {
@@ -485,27 +508,7 @@ fun BackupScreen(
 
                             Button(
                                 onClick = {
-                                    scope.launch {
-                                        isBusy = true
-                                        val outcome = withContext(Dispatchers.IO) {
-                                            val runner = DailyBackupRunner(
-                                                backupManager = backupManager,
-                                                folderStore = folderStore,
-                                                gatewayProvider = { uriStr ->
-                                                    SafBackupFolderGateway.fromUriString(context, uriStr)
-                                                },
-                                            )
-                                            runner.runIfDue(force = true)
-                                        }
-                                        isBusy = false
-                                        statusBanner = when (outcome) {
-                                            is RunOutcome.Written -> BackupStatusBanner.AutoSuccess(outcome.fileName)
-                                            is RunOutcome.Failed -> BackupStatusBanner.AutoFailed
-                                            RunOutcome.NotConfigured,
-                                            RunOutcome.NotDue,
-                                            -> null
-                                        }
-                                    }
+                                    scope.launch { backUpNow(force = true) }
                                 },
                                 enabled = !isBusy && !folderState.isRunning,
                                 modifier = Modifier.fillMaxWidth(),
