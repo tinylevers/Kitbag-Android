@@ -28,11 +28,13 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Kitbag"
         tools:targetApi="33">
+        <!-- One screen only. A second one, as a file opened from another app would make, holds its own copy of the data
+             and writes it back over what the first has changed. -->
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode"
             android:exported="true"
-            android:launchMode="singleTop"
+            android:launchMode="singleTask"
             android:theme="@style/Theme.Kitbag">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
