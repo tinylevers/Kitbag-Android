@@ -25,6 +25,9 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.util.Base64
 import java.util.UUID
+import javax.xml.parsers.DocumentBuilder
+import javax.xml.parsers.DocumentBuilderFactory
+import javax.xml.parsers.ParserConfigurationException
 
 class BackupManagerTests {
 
@@ -234,6 +237,35 @@ class BackupManagerTests {
     }
 
     @Test
+    fun restoreReadsSettingsWithAParserThatRefusesXIncludeAsAndroidsDoes() {
+        val kitbagDir = tempDir.resolve("kitbag").toFile().apply { mkdirs() }
+        val storage = InMemoryKeyValueStore()
+        val manager = BackupManager(
+            kitbagDir = kitbagDir,
+            storage = storage,
+            safetySnapshotsDir = tempDir.resolve("safety").toFile(),
+            nowProvider = { Instant.parse("2026-11-28T10:15:30Z") },
+            zoneProvider = { ZoneOffset.UTC },
+        )
+        File(kitbagDir, "notes.json").writeText("""{"notes":[]}""")
+        storage.putString("kitbag.theme", "slate")
+        val backup = tempDir.resolve("full.kitbag")
+        manager.export(backup)
+        storage.putString("kitbag.theme", "ivory")
+
+        val property = "javax.xml.parsers.DocumentBuilderFactory"
+        AndroidLikeDocumentBuilderFactory.delegate = DocumentBuilderFactory.newInstance()
+        val before = System.setProperty(property, AndroidLikeDocumentBuilderFactory::class.java.name)
+        try {
+            manager.restore(backup)
+        } finally {
+            if (before == null) System.clearProperty(property) else System.setProperty(property, before)
+        }
+
+        assertEquals("slate", storage.getString("kitbag.theme"))
+    }
+
+    @Test
     fun restoreRejectsUnexpectedOrCorruptArchivesWithoutTouchingLiveData() {
         val kitbagDir = tempDir.resolve("kitbag-safe").toFile().apply { mkdirs() }
         val safetyDir = tempDir.resolve("safety-none").toFile()
@@ -309,5 +341,24 @@ class BackupManagerTests {
         assertTrue(first.safetySnapshot.exists())
         assertTrue(second.safetySnapshot.exists())
         assertEquals(2, manager.listSafetySnapshots().size)
+    }
+}
+
+/** The parts of Android's XML parser factory that differ from the JDK's: it throws where the JDK quietly agrees. */
+class AndroidLikeDocumentBuilderFactory : DocumentBuilderFactory() {
+    override fun newDocumentBuilder(): DocumentBuilder = delegate.newDocumentBuilder()
+
+    override fun setAttribute(name: String, value: Any) = delegate.setAttribute(name, value)
+
+    override fun getAttribute(name: String): Any = delegate.getAttribute(name)
+
+    override fun setFeature(name: String, value: Boolean) = throw ParserConfigurationException(name)
+
+    override fun getFeature(name: String): Boolean = false
+
+    override fun setXIncludeAware(state: Boolean) = throw UnsupportedOperationException("XInclude")
+
+    companion object {
+        lateinit var delegate: DocumentBuilderFactory
     }
 }

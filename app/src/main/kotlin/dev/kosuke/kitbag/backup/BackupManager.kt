@@ -626,7 +626,8 @@ class BackupManager(
                 runCatching { setFeature("http://xml.org/sax/features/external-general-entities", false) }
                 runCatching { setFeature("http://xml.org/sax/features/external-parameter-entities", false) }
                 runCatching { setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false) }
-                isXIncludeAware = false
+                // Android's parser cannot be told anything about XInclude, not even to leave it off: it throws.
+                runCatching { isXIncludeAware = false }
                 isExpandEntityReferences = false
             }
             val builder = factory.newDocumentBuilder().apply {
